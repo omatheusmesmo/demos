@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.demos.invoicing.service;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,23 +23,22 @@ import java.util.Arrays;
 import java.util.Collections;
 import javax.persistence.EntityManager;
 import javax.persistence.TypedQuery;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public class InvoiceServiceTest {
 
-    @Rule
-    public TemporaryFolder folder = new TemporaryFolder();
+    @TempDir
+    public File folder;
 
     private InvoiceService service;
     private TypedQuery<Customer> byCode;
 
-    @Before
+    @BeforeEach
     @SuppressWarnings("unchecked")
     public void setUp() throws Exception {
-        System.setProperty(AuditLog.FILE_PROPERTY, new File(folder.getRoot(), "audit.log").getPath());
+        System.setProperty(AuditLog.FILE_PROPERTY, new File(folder, "audit.log").getPath());
         service = new InvoiceService();
         service.em = mock(EntityManager.class);
         service.rules = mock(DiscountRuleEngine.class);
@@ -67,14 +67,16 @@ public class InvoiceServiceTest {
         verify(service.em).persist(invoice);
     }
 
-    @Test(expected = UnknownCustomerException.class)
+    @Test
     public void rejectsAnUnknownCustomer() {
-        when(byCode.getResultList()).thenReturn(Collections.<Customer>emptyList());
-        try {
-            service.create(request("NOBODY", new CreateInvoiceRequest.Line("WIDGET", 1, BigDecimal.ONE)));
-        } finally {
-            verify(service.em, never()).persist(any());
-        }
+        assertThrows(UnknownCustomerException.class, () -> {
+            when(byCode.getResultList()).thenReturn(Collections.<Customer>emptyList());
+            try {
+                service.create(request("NOBODY", new CreateInvoiceRequest.Line("WIDGET", 1, BigDecimal.ONE)));
+            } finally {
+                verify(service.em, never()).persist(any());
+            }
+        });
     }
 
     private static CreateInvoiceRequest request(String customer, CreateInvoiceRequest.Line... lines) {
