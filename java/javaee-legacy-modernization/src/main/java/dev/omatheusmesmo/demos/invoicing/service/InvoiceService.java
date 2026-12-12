@@ -9,15 +9,16 @@ import dev.omatheusmesmo.demos.invoicing.rules.DiscountRuleEngine;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
-import jakarta.ejb.Stateless;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 
-@Stateless
+@ApplicationScoped
+@Transactional
 public class InvoiceService {
 
-    @PersistenceContext(unitName = "invoicing")
+    @Inject
     EntityManager em;
 
     @Inject

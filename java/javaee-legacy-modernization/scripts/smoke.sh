@@ -19,10 +19,19 @@ RECORD=false
 export JAVA_HOME
 JAVA_HOME=$(jdk_home "$JDK")
 export PATH="$JAVA_HOME/bin:$PATH"
-MVN=(./mvnw -B -q -Dhttp.port="$PORT")
+MVN=(./mvnw -B -q -Dquarkus.http.port="$PORT")
+QUARKUS_LOG="$DEMO_DIR/target/quarkus-app/quarkus.log"
 
 stop_server() {
-    "${MVN[@]}" liberty:stop >/dev/null 2>&1 || true
+    local pid_file="$DEMO_DIR/target/quarkus.pid"
+    if [[ -f "$pid_file" ]]; then
+        kill "$(cat "$pid_file")" 2>/dev/null || true
+        rm -f "$pid_file"
+    fi
+    # belt-and-suspenders: also free the port in case a previous run left a process
+    local stray
+    stray=$(lsof -ti:"$PORT" 2>/dev/null || true)
+    [[ -n "$stray" ]] && kill "$stray" 2>/dev/null || true
 }
 trap stop_server EXIT
 
@@ -30,15 +39,19 @@ echo "smoke: JDK $JDK ($JAVA_HOME), port $PORT"
 rm -rf "$OUT" && mkdir -p "$OUT"
 stop_server
 clean_build_outputs
-"${MVN[@]}" -DskipTests package liberty:create liberty:deploy liberty:start -Dclean=true
+"${MVN[@]}" -DskipTests package
+
+# Start Quarkus in the background
+java -jar "$DEMO_DIR/target/quarkus-app/quarkus-run.jar" \
+    -Dquarkus.http.port="$PORT" > "$DEMO_DIR/target/smoke-server.log" 2>&1 &
+echo $! > "$DEMO_DIR/target/quarkus.pid"
 
 for _ in $(seq 1 90); do
-    curl -fsS "$BASE/api/customers" >/dev/null 2>&1 && break
-    sleep 1
+    curl -fsS "$BASE/api/customers" >/dev/null 2>&1 && break || sleep 1
 done
 curl -fsS "$BASE/api/customers" >/dev/null || {
-    echo "smoke: the application did not come up; last lines of messages.log:"
-    tail -40 target/liberty/wlp/usr/servers/invoicing/logs/messages.log
+    echo "smoke: the application did not come up; last lines of server log:"
+    tail -40 "$DEMO_DIR/target/smoke-server.log"
     exit 1
 }
 
