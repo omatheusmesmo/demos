@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.demos.invoicing.domain;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -15,8 +15,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.NamedQuery;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
 
 @Entity
 @NamedQuery(name = "Invoice.all", query = "SELECT i FROM Invoice i ORDER BY i.id")
@@ -30,9 +28,8 @@ public class Invoice {
     @JoinColumn(name = "customer_id")
     private Customer customer;
 
-    @Temporal(TemporalType.DATE)
     @Column(nullable = false)
-    private Date issueDate;
+    private LocalDate issueDate;
 
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("lineNumber")
@@ -66,11 +63,11 @@ public class Invoice {
         this.customer = customer;
     }
 
-    public Date getIssueDate() {
+    public LocalDate getIssueDate() {
         return issueDate;
     }
 
-    public void setIssueDate(Date issueDate) {
+    public void setIssueDate(LocalDate issueDate) {
         this.issueDate = issueDate;
     }
 
