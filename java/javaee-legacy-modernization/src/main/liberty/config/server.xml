@@ -2,7 +2,7 @@
 <server description="Invoicing back office">
 
     <featureManager>
-        <feature>javaee-8.0</feature>
+        <feature>jakartaee-11.0</feature>
     </featureManager>
 
     <!-- The full platform feature enables remote EJB over IIOP, which needs a user registry before any application starts. -->

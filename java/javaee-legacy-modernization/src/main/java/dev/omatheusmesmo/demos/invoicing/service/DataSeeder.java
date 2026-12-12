@@ -2,11 +2,11 @@ package dev.omatheusmesmo.demos.invoicing.service;
 
 import dev.omatheusmesmo.demos.invoicing.domain.Customer;
 import dev.omatheusmesmo.demos.invoicing.domain.CustomerTier;
-import javax.annotation.PostConstruct;
-import javax.ejb.Singleton;
-import javax.ejb.Startup;
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
+import jakarta.annotation.PostConstruct;
+import jakarta.ejb.Singleton;
+import jakarta.ejb.Startup;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 @Singleton
 @Startup
