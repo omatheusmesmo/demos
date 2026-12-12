@@ -66,8 +66,8 @@ public class InvoiceService {
     }
 
     private void audit(String event) {
-        try {
-            new AuditLog().record(event);
+        try (AuditLog log = new AuditLog()) {
+            log.record(event);
         } catch (IOException e) {
             throw new IllegalStateException("Cannot write the audit log", e);
         }
