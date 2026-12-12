@@ -1,6 +1,6 @@
 package dev.omatheusmesmo.demos.invoicing.service;
 
-import javax.ejb.ApplicationException;
+import jakarta.ejb.ApplicationException;
 
 @ApplicationException(rollback = true)
 public class UnknownCustomerException extends RuntimeException {

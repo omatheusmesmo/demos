@@ -9,10 +9,10 @@ import dev.omatheusmesmo.demos.invoicing.rules.DiscountRuleEngine;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
-import javax.ejb.Stateless;
-import javax.inject.Inject;
-import javax.persistence.EntityManager;
-import javax.persistence.PersistenceContext;
+import jakarta.ejb.Stateless;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 @Stateless
 public class InvoiceService {

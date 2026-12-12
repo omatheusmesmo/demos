@@ -3,13 +3,13 @@ package dev.omatheusmesmo.demos.invoicing.web;
 import dev.omatheusmesmo.demos.invoicing.api.InvoiceDto;
 import dev.omatheusmesmo.demos.invoicing.domain.Invoice;
 import dev.omatheusmesmo.demos.invoicing.service.InvoiceService;
+import jakarta.inject.Named;
 import java.util.ArrayList;
 import java.util.List;
-import javax.ejb.EJB;
-import javax.faces.bean.ManagedBean;
-import javax.faces.bean.RequestScoped;
+import jakarta.ejb.EJB;
+import jakarta.enterprise.context.RequestScoped;
 
-@ManagedBean(name = "invoiceList")
+@Named("invoiceList")
 @RequestScoped
 public class InvoiceListBean {
 

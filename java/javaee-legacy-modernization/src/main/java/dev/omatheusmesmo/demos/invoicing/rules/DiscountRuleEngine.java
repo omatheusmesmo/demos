@@ -3,8 +3,8 @@ package dev.omatheusmesmo.demos.invoicing.rules;
 import dev.omatheusmesmo.demos.invoicing.domain.CustomerTier;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import javax.annotation.PostConstruct;
-import javax.enterprise.context.ApplicationScoped;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
 public class DiscountRuleEngine {
