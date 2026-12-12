@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Invoices</title>
+</head>
+<body>
+<h1>Invoices</h1>
+<table>
+    <thead>
+        <tr>
+            <th>Reference</th>
+            <th>Customer</th>
+            <th>Issue Date</th>
+            <th>Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        {#for invoice in invoices}
+        <tr>
+            <td>{invoice.reference}</td>
+            <td>{invoice.customerCode}</td>
+            <td>{invoice.issueDate}</td>
+            <td>{invoice.total}</td>
+        </tr>
+        {/for}
+    </tbody>
+</table>
+<footer>Running on Java {javaVersion}</footer>
+</body>
+</html>

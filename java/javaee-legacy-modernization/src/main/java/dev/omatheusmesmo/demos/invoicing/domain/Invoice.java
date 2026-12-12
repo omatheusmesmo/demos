@@ -31,7 +31,7 @@ public class Invoice {
     @Column(nullable = false)
     private LocalDate issueDate;
 
-    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true, fetch = jakarta.persistence.FetchType.EAGER)
     @OrderBy("lineNumber")
     private List<InvoiceLine> lines = new ArrayList<InvoiceLine>();
 
