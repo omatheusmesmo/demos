@@ -32,6 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Install system dependencies
+        run: sudo apt-get install -y --no-install-recommends libxml2-utils jq
+
       # ── JDK 8 ──────────────────────────────────────────────────────────────
       - name: Set up JDK 8
         id: jdk8
