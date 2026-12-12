@@ -30,7 +30,7 @@ public class InvoiceService {
         if (found.isEmpty()) {
             throw new UnknownCustomerException(request.getCustomerCode());
         }
-        Customer customer = found.get(0);
+        Customer customer = found.getFirst();
 
         Invoice invoice = new Invoice();
         invoice.setCustomer(customer);

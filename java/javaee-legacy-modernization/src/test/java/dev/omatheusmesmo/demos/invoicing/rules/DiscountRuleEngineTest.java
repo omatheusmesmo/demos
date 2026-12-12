@@ -1,17 +1,17 @@
 package dev.omatheusmesmo.demos.invoicing.rules;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import dev.omatheusmesmo.demos.invoicing.domain.CustomerTier;
 import java.math.BigDecimal;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 public class DiscountRuleEngineTest {
 
     private static DiscountRuleEngine engine;
 
-    @BeforeClass
+    @BeforeAll
     public static void loadRules() {
         engine = new DiscountRuleEngine();
         engine.init();

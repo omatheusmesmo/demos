@@ -1,6 +1,6 @@
 package dev.omatheusmesmo.demos.invoicing.export;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import dev.omatheusmesmo.demos.invoicing.domain.Customer;
 import dev.omatheusmesmo.demos.invoicing.domain.CustomerTier;
@@ -8,7 +8,7 @@ import dev.omatheusmesmo.demos.invoicing.domain.Invoice;
 import dev.omatheusmesmo.demos.invoicing.domain.InvoiceLine;
 import dev.omatheusmesmo.demos.invoicing.service.Dates;
 import java.math.BigDecimal;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class InvoiceXmlExporterTest {
 
@@ -24,17 +24,19 @@ public class InvoiceXmlExporterTest {
         invoice.setDiscount(new BigDecimal("3.15"));
         invoice.setTotal(new BigDecimal("28.35"));
 
-        String expected = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
-                + "<invoice reference=\"SU5WLTctQUNNRQ==\">\n"
-                + "    <customer>ACME</customer>\n"
-                + "    <issueDate>2026-12-01</issueDate>\n"
-                + "    <lines>\n"
-                + "        <line sku=\"WIDGET\" quantity=\"3\" unitPrice=\"10.50\" amount=\"31.50\"/>\n"
-                + "    </lines>\n"
-                + "    <subtotal>31.50</subtotal>\n"
-                + "    <discount>3.15</discount>\n"
-                + "    <total>28.35</total>\n"
-                + "</invoice>\n";
+        String expected = """
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <invoice reference="SU5WLTctQUNNRQ==">
+                    <customer>ACME</customer>
+                    <issueDate>2026-12-01</issueDate>
+                    <lines>
+                        <line sku="WIDGET" quantity="3" unitPrice="10.50" amount="31.50"/>
+                    </lines>
+                    <subtotal>31.50</subtotal>
+                    <discount>3.15</discount>
+                    <total>28.35</total>
+                </invoice>
+                """;
         assertEquals(expected, InvoiceXmlExporter.toXml(invoice));
     }
 }
