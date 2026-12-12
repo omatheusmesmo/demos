@@ -4,7 +4,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Writer;
 
-public class AuditLog {
+public class AuditLog implements AutoCloseable {
 
     public static final String FILE_PROPERTY = "invoicing.audit.file";
 
@@ -25,11 +25,7 @@ public class AuditLog {
     }
 
     @Override
-    protected void finalize() throws Throwable {
-        try {
-            writer.close();
-        } finally {
-            super.finalize();
-        }
+    public void close() throws IOException {
+        writer.close();
     }
 }
