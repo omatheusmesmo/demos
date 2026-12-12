@@ -19,6 +19,7 @@ on:
 
 jobs:
   verify:
+    if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/_quarkus-maven.yml
     with:
       working-directory: java/javaee-legacy-modernization
