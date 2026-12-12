@@ -1,0 +1,86 @@
+name: java/javaee-legacy-modernization — migration card
+
+# Runs on every PR that is part of the javaee-migration stack.
+# The card is derived from the branch name (mig-01-*, mig-02-*, …).
+# Both JDK 8 and JDK 25 are installed so lib.sh can find them via
+# JDK8_HOME / JDK25_HOME regardless of which JDK the card gates on.
+
+on:
+  pull_request:
+    branches:
+      - javaee-migration
+      - mig-[0-9][0-9]-*
+    paths:
+      - java/javaee-legacy-modernization/**
+      - .github/workflows/java-javaee-legacy-modernization-migration.yml
+  workflow_dispatch:
+    inputs:
+      card:
+        description: 'Card ID to run (e.g. MIG-01). Leave empty to auto-detect from branch name.'
+        required: false
+        default: ''
+
+jobs:
+  card:
+    name: ${{ github.head_ref || github.ref_name }}
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: java/javaee-legacy-modernization
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # ── JDK 8 ──────────────────────────────────────────────────────────────
+      - name: Set up JDK 8
+        id: jdk8
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+          cache-dependency-path: java/javaee-legacy-modernization/pom.xml
+
+      # ── JDK 25 ─────────────────────────────────────────────────────────────
+      - name: Set up JDK 25
+        id: jdk25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          # second setup-java call: do not re-cache Maven (already done above)
+
+      # Restore Open Liberty runtime from cache to avoid re-downloading the
+      # ~200 MB zip on every run.  The key includes the version declared in
+      # pom.xml so it is invalidated automatically when the version changes.
+      - name: Cache Open Liberty runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/io/openliberty
+          key: openliberty-${{ hashFiles('java/javaee-legacy-modernization/pom.xml') }}
+          restore-keys: openliberty-
+
+      # Derive the card ID from the branch name (mig-01-build-plugins → MIG-01).
+      # A workflow_dispatch with an explicit card overrides the auto-detection.
+      - name: Derive card ID
+        id: card
+        run: |
+          if [[ -n "${{ inputs.card }}" ]]; then
+            echo "id=${{ inputs.card }}" >> "$GITHUB_OUTPUT"
+          else
+            branch="${{ github.head_ref || github.ref_name }}"
+            # mig-01-build-plugins → MIG-01
+            id=$(echo "$branch" | grep -oiP '^mig-\d+' | tr '[:lower:]' '[:upper:]')
+            if [[ -z "$id" ]]; then
+              echo "Cannot derive a card ID from branch '$branch'. Set the 'card' input explicitly." >&2
+              exit 1
+            fi
+            echo "id=$id" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run make card CARD=${{ steps.card.outputs.id }}
+        env:
+          JDK8_HOME:  ${{ steps.jdk8.outputs.path }}
+          JDK25_HOME: ${{ steps.jdk25.outputs.path }}
+        run: make card CARD=${{ steps.card.outputs.id }}
