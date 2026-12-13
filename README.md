@@ -9,6 +9,7 @@ on your machine.
 | Area | Demo | What it shows | Articles |
 |---|---|---|---|
 | Quarkus | [`quarkus/reactive-core`](quarkus/reactive-core) | Who runs your code in Quarkus: event loop, worker and virtual threads across REST, REST Client, PostgreSQL, Kafka, Redis and the Scheduler, proven by tests that assert the thread | Inside the Quarkus reactive core (series) |
+| Quarkus | [`quarkus/profiling-toolbox`](quarkus/profiling-toolbox) | One intentional CPU, allocation, lock, heap and pinning defect per Java profiling tool, with flamegraphs, JFR, heap dumps and MCP analysis | Java performance analysis tooling |
 | Quarkus | [`quarkus/intro`](quarkus/intro) (submodule) | A first Quarkus application: CRUD API and presentation slides | |
 | Quarkus | [`quarkus/cloud-native`](quarkus/cloud-native) (submodule) | Native executables on Knative: cold start, memory and a load benchmark | [Quarkus native on Knative](https://blog.omatheusmesmo.dev/en/posts/quarkus-native-knative-cold-start/) |
 | Quarkus LangChain4j | [`quarkus-langchain4j/onthinking`](quarkus-langchain4j/onthinking) (submodule) | `@OnThinking` in a customer support bot | |

@@ -1,0 +1,25 @@
+name: profiling-toolbox
+# Example qDup script for the Quarkus style performance lab. Requires sshd and passwordless localhost login.
+# Default TARGET_PATH can be overridden, e.g. /api/v1/payments/verify-signature.
+
+scripts:
+  build:
+    - sh: cd ${{DEMO_DIR}} && ./mvnw -B -q package -DskipTests
+  load:
+    - sh: cd ${{DEMO_DIR}} && IMAGE=profiling-toolbox:jvm TARGET_PATH=${{TARGET_PATH}} RATES="${{RATES}}" OUT_DIR=${{OUT_DIR}} bash scripts/bench.sh
+  profile:
+    - sh: cd ${{DEMO_DIR}} && make run && DURATION=${{DURATION}} make profile TOOL=all && make stop
+
+hosts:
+  local: ${{USER}}@localhost:22
+
+roles:
+  lab:
+    hosts: local
+    setup:
+      - script-cmd: build
+    run:
+      - script-cmd: load
+      - script-cmd: profile
+    cleanup:
+      - sh: cd ${{DEMO_DIR}} && make stop || true

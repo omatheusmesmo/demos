@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "jafar": {
+      "command": "jbang",
+      "args": ["jafar-mcp@btraceio", "--stdio"]
+    },
+    "memory-analyzer": {
+      "command": "npx",
+      "args": ["-y", "jvm-heap-dump-mcp"]
+    }
+  }
+}

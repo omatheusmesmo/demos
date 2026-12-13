@@ -1,0 +1,24 @@
+name: quarkus/profiling-toolbox
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - quarkus/profiling-toolbox/**
+      - tooling/bench/**
+      - .github/workflows/_quarkus-maven.yml
+      - .github/workflows/quarkus-profiling-toolbox.yml
+  pull_request:
+    paths:
+      - quarkus/profiling-toolbox/**
+      - tooling/bench/**
+      - .github/workflows/_quarkus-maven.yml
+      - .github/workflows/quarkus-profiling-toolbox.yml
+  workflow_dispatch:
+
+jobs:
+  verify:
+    uses: ./.github/workflows/_quarkus-maven.yml
+    with:
+      working-directory: quarkus/profiling-toolbox
+      modules: '["."]'
