@@ -1,5 +1,7 @@
 """Starts each application on a hidden desktop and measures when its window is visible and how much memory it uses.
 
+Each lab is copied to the temporary folder first, which should be in memory, so that the disk is not part of the result.
+
     measure.py [--runs 10] [--mode jvm,aot,native] [--out results.json] [lab ...]
     measure.py --picture <folder> [lab ...]
 """
@@ -7,9 +9,11 @@ import argparse
 import json
 import os
 import re
+import shutil
 import signal
 import statistics
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -22,28 +26,47 @@ SETTLE_SECONDS = 3
 LIMIT_SECONDS = 30
 
 
-def jar(lab):
-    quarkus = DEMO / "labs" / lab / "target/quarkus-app/quarkus-run.jar"
-    return quarkus if quarkus.exists() else DEMO / "labs" / lab / "target/app.jar"
-
-
-def java(lab, *options):
-    return [f"{os.environ['JAVA_HOME']}/bin/java", HEAP, *options, "-jar", str(jar(lab))]
-
-
-def command(lab, mode):
+def packaged(lab):
+    """What the build of a lab left to run: the folder of Quarkus, or a jar with its libraries, and maybe an executable."""
     target = DEMO / "labs" / lab / "target"
-    if mode == "native":
-        return [str(target / "app"), HEAP]
-    return java(lab, f"-XX:AOTCache={target / 'app.aot'}") if mode == "aot" else java(lab)
+    names = ["quarkus-app"] if (target / "quarkus-app").exists() else ["app.jar", "lib"]
+    return [target / name for name in names if (target / name).exists()] + [*target.glob("*-runner")]
 
 
-def train(stage, lab):
-    """The run that fills the AOT cache of the JVM. The application closes itself."""
-    cache = DEMO / "labs" / lab / "target/app.aot"
-    cache.unlink(missing_ok=True)
-    subprocess.run(java(lab, f"-XX:AOTCacheOutput={cache}"), env=stage.env | {"DEMO_EXIT_AFTER_MS": "3000"},
-                   cwd=DEMO / "labs" / lab, check=True, timeout=120, capture_output=True)
+class Copy:
+    """One lab in the temporary folder."""
+
+    def __init__(self, lab):
+        self.lab = lab
+
+    def __enter__(self):
+        self.folder = Path(tempfile.mkdtemp(prefix=f"{self.lab}-"))
+        for file in packaged(self.lab):
+            if file.is_dir():
+                shutil.copytree(file, self.folder / file.name)
+            else:
+                shutil.copy2(file, self.folder)
+        quarkus = self.folder / "quarkus-app/quarkus-run.jar"
+        self.jar = quarkus if quarkus.exists() else self.folder / "app.jar"
+        self.cache = self.folder / "app.aot"
+        return self
+
+    def __exit__(self, *_):
+        shutil.rmtree(self.folder)
+
+    def command(self, mode):
+        if mode == "native":
+            return [str(next(self.folder.glob("*-runner"))), HEAP]
+        options = [f"-XX:AOTCache={self.cache}"] if mode == "aot" else []
+        return self._java(*options)
+
+    def train(self, stage):
+        """The run that fills the AOT cache of the JVM. The application closes itself."""
+        subprocess.run(self._java(f"-XX:AOTCacheOutput={self.cache}"), env=stage.env | {"DEMO_EXIT_AFTER_MS": "3000"},
+                       cwd=self.folder, check=True, timeout=120, capture_output=True)
+
+    def _java(self, *options):
+        return [f"{os.environ['JAVA_HOME']}/bin/java", HEAP, *options, "-jar", str(self.jar)]
 
 
 def tree(pid):
@@ -52,6 +75,7 @@ def tree(pid):
 
 
 def memory_mb(pid):
+    """The whole tree: an embedded browser runs in several processes. PSS counts the pages that they share only once."""
     totals = {"Rss": 0, "Pss": 0}
     for process in tree(pid):
         rollup = Path(f"/proc/{process}/smaps_rollup").read_text()
@@ -60,10 +84,11 @@ def memory_mb(pid):
     return totals["Rss"], totals["Pss"]
 
 
-def run(stage, lab, mode, picture=None):
+def run(stage, copy, mode, picture=None):
+    lab = copy.lab
     with tempfile.TemporaryFile("w+") as output:
         start = time.time()
-        app = subprocess.Popen(command(lab, mode), env=stage.env, cwd=DEMO / "labs" / lab, stdout=output, stderr=output,
+        app = subprocess.Popen(copy.command(mode), env=stage.env, cwd=copy.folder, stdout=output, stderr=output,
                                start_new_session=True)
         try:
             while not stage.button_is_visible():
@@ -105,21 +130,23 @@ def main():
     cli.add_argument("--out", type=Path)
     cli.add_argument("--picture", type=Path)
     args = cli.parse_args()
-    labs = args.labs or sorted(folder.parent.name for folder in DEMO.glob("labs/*/target") if jar(folder.parent.name).exists())
+    labs = args.labs or sorted(folder.parent.name for folder in DEMO.glob("labs/*/target") if packaged(folder.parent.name))
     results = json.loads(args.out.read_text()) if args.out and args.out.exists() else {}
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))
     with Stage() as stage:
         for lab in labs:
-            for mode in args.mode.split(","):
+            with Copy(lab) as copy:
                 if args.picture:
                     args.picture.mkdir(parents=True, exist_ok=True)
-                    run(stage, lab, mode, args.picture / f"{lab}.png")
+                    run(stage, copy, "jvm", args.picture / f"{lab}.png")
                     continue
-                if mode == "aot":
-                    train(stage, lab)
-                run(stage, lab, mode)
-                result = summary([run(stage, lab, mode) for _ in range(args.runs)])
-                results.setdefault(lab, {})[mode] = result
-                print(lab, mode, json.dumps(result), flush=True)
+                for mode in args.mode.split(","):
+                    if mode == "aot":
+                        copy.train(stage)
+                    run(stage, copy, mode)
+                    result = summary([run(stage, copy, mode) for _ in range(args.runs)])
+                    results.setdefault(lab, {})[mode] = result
+                    print(lab, mode, json.dumps(result), flush=True)
     if args.out:
         args.out.write_text(json.dumps(results, indent=2, sort_keys=True) + "\n")
 
