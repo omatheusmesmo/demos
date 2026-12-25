@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>heapscope</title>
+<style>/*style.css*/</style>
+<aside>
+  <h1>heapscope</h1>
+  <input id="search" type="search" placeholder="Search by name or pid" aria-label="Search by name or pid" autofocus>
+  <ul id="processes"></ul>
+  <p id="status"></p>
+</aside>
+<main>
+  <header>
+    <div>
+      <h2 id="name"></h2>
+      <p id="details"></p>
+    </div>
+    <button id="collect">Run garbage collector</button>
+  </header>
+  <section id="memory">
+    <strong id="used"></strong>
+    <span id="heap"></span>
+    <dl>
+      <div><dt>CPU</dt><dd id="cpu"></dd></div>
+      <div><dt>Threads</dt><dd id="threads"></dd></div>
+      <div><dt>Last pause</dt><dd id="pause"></dd></div>
+    </dl>
+    <canvas id="chart"></canvas>
+  </section>
+  <section id="regions">
+    <h3>Heap regions</h3>
+    <ul id="legend"></ul>
+    <div id="map"></div>
+  </section>
+</main>
+<script>/*app.js*/</script>
+</html>

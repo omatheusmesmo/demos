@@ -20,10 +20,12 @@
         <module>labs/javafx-spring</module>
         <module>shared/swt-view</module>
         <module>labs/swt</module>
+        <module>labs/swt-quarkus</module>
         <module>labs/gtk</module>
         <module>labs/qt</module>
         <module>labs/imgui</module>
         <module>labs/sdl</module>
+        <module>labs/browser</module>
     </modules>
 
     <properties>
