@@ -18,6 +18,11 @@
         <module>labs/javafx</module>
         <module>labs/javafx-quarkus</module>
         <module>labs/javafx-spring</module>
+        <module>labs/swt</module>
+        <module>labs/gtk</module>
+        <module>labs/qt</module>
+        <module>labs/imgui</module>
+        <module>labs/sdl</module>
     </modules>
 
     <properties>
