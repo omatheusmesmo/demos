@@ -60,6 +60,15 @@ make pictures                   # a screenshot of each lab in docs/
 It needs Linux with [sway](https://swaywm.org) and [grim](https://gitlab.freedesktop.org/emersion/grim). The windows open on a desktop without a monitor, so
 they never show up on yours.
 
+`MODE=native` measures `swing-quarkus` and `swt-quarkus`, after building them with GraalVM Community 25:
+
+```shell
+./mvnw package -Dquarkus.native.enabled=true -pl labs/swt-quarkus,labs/swing-quarkus -am
+```
+
+Quarkus 4 does not build with Oracle GraalVM 25.0.5 or older
+([quarkus#58350](https://github.com/quarkusio/quarkus/issues/58350)).
+
 - **Start up** goes from the start of the process until the main button is on the screen, read from the pixels of
   the desktop. It is the only definition that is fair to every toolkit.
 - **Memory** is the RSS and the PSS of the application and its child processes, 3 seconds after the button shows up.

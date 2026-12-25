@@ -27,10 +27,11 @@ LIMIT_SECONDS = 30
 
 
 def packaged(lab):
-    """What the build of a lab left to run: the folder of Quarkus, or a jar with its libraries, and maybe an executable."""
+    """What the build of a lab left to run: the folder of Quarkus, or a jar with its libraries, and maybe an executable
+    with the native libraries of the JDK next to it."""
     target = DEMO / "labs" / lab / "target"
     names = ["quarkus-app"] if (target / "quarkus-app").exists() else ["app.jar", "lib"]
-    return [target / name for name in names if (target / name).exists()] + [*target.glob("*-runner")]
+    return [target / name for name in names if (target / name).exists()] + [*target.glob("*-runner"), *target.glob("*.so")]
 
 
 class Copy:
