@@ -1,44 +1,44 @@
 package dev.omatheusmesmo.demo.desktop.qt;
 
 import dev.omatheusmesmo.demo.desktop.FirstFrame;
-import dev.omatheusmesmo.demo.desktop.JavaProcess;
 import dev.omatheusmesmo.demo.desktop.Monitor;
 import dev.omatheusmesmo.demo.desktop.Palette;
 import dev.omatheusmesmo.demo.desktop.Snapshot;
+import dev.omatheusmesmo.demo.desktop.Transition;
 import io.qt.core.QMetaObject;
 import io.qt.core.QTimer;
 import io.qt.core.Qt;
 import io.qt.gui.QPaintEvent;
-import io.qt.widgets.QAbstractItemView;
 import io.qt.widgets.QApplication;
 import io.qt.widgets.QFrame;
 import io.qt.widgets.QHBoxLayout;
-import io.qt.widgets.QHeaderView;
 import io.qt.widgets.QLabel;
 import io.qt.widgets.QLineEdit;
+import io.qt.widgets.QListWidget;
 import io.qt.widgets.QPushButton;
-import io.qt.widgets.QTableWidget;
-import io.qt.widgets.QTableWidgetItem;
 import io.qt.widgets.QVBoxLayout;
 import io.qt.widgets.QWidget;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 public final class QtMain extends QWidget {
 
-    private final Monitor monitor = Monitor.started();
-    private final QTableWidget table = new QTableWidget(0, 5);
-    private final QLabel name = named(new QLabel(), "name");
-    private final QLabel memory = named(new QLabel(), "memory");
+    private final Monitor monitor = new Monitor();
+    private final QListWidget processes = new QListWidget();
     private final QLabel status = named(new QLabel(), "status");
-    private final MemoryChart chart = new MemoryChart();
+    private final QLabel name = named(new QLabel(), "name");
+    private final QLabel details = named(new QLabel(), "details");
+    private final HeapChart chart = new HeapChart();
+    private final HeapMap map = new HeapMap();
+    private final ProcessRow rows = new ProcessRow(() -> this.transition.snapshot());
     private final QTimer everySecond = new QTimer(this);
-    private Snapshot shown;
+    private final QTimer everyFrame = new QTimer(this);
+    private Transition transition;
     private boolean showing;
 
     public static void main(String[] args) {
         QApplication.initialize(args);
+        Pen.loadFonts();
         QtMain window = new QtMain();
         window.show();
         QApplication.exec();
@@ -46,22 +46,20 @@ public final class QtMain extends QWidget {
     }
 
     private QtMain() {
-        setWindowTitle("Java processes");
+        setWindowTitle("heapscope");
         setWindowFlag(Qt.WindowType.FramelessWindowHint);
-        resize(1080, 680);
+        resize(1160, 740);
         setStyleSheet(stylesheet());
-
-        QVBoxLayout screen = new QVBoxLayout(this);
+        QHBoxLayout screen = new QHBoxLayout(this);
         screen.setContentsMargins(0, 0, 0, 0);
         screen.setSpacing(0);
-        QFrame strip = named(new QFrame(), "strip");
-        strip.setFixedHeight(6);
-        screen.addWidget(strip);
-        screen.addLayout(content());
+        screen.addWidget(side());
+        screen.addLayout(selectedProcess(), 1);
 
-        show(monitor.snapshot());
+        show(Transition.still(monitor.snapshot()));
         everySecond.timeout.connect(() -> inBackground(monitor::refresh));
         everySecond.start(1000);
+        everyFrame.timeout.connect(this::move);
     }
 
     @Override
@@ -70,97 +68,88 @@ public final class QtMain extends QWidget {
         QTimer.singleShot(0, this, () -> FirstFrame.shown(() -> onQtThread(this::close)));
     }
 
-    private QVBoxLayout content() {
+    private QFrame side() {
         QLineEdit search = new QLineEdit();
-        search.setPlaceholderText("Search by name or PID");
-        search.setFixedWidth(256);
+        search.setPlaceholderText("Search by name or pid");
         search.textChanged.connect(text -> inBackground(() -> monitor.search(text)));
-        QHBoxLayout header = new QHBoxLayout();
-        header.addWidget(named(new QLabel("Java processes"), "title"));
-        header.addStretch();
-        header.addWidget(search);
+        processes.setItemDelegate(rows);
+        processes.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff);
+        processes.currentRowChanged.connect(this::selected);
 
-        table.setHorizontalHeaderLabels(List.of("PID", "Application", "Memory (MB)", "CPU %", "Threads"));
-        table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch);
-        table.verticalHeader().hide();
-        table.verticalHeader().setDefaultSectionSize(36);
-        table.setShowGrid(false);
-        table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows);
-        table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection);
-        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);
-        table.itemSelectionChanged.connect(this::selected);
-
-        QPushButton collect = new QPushButton("Run garbage collector");
-        collect.clicked.connect(() -> inBackground(monitor::collectGarbage));
-        QWidget details = new QWidget();
-        details.setFixedWidth(360);
-        QVBoxLayout column = new QVBoxLayout(details);
-        column.setContentsMargins(0, 0, 0, 0);
-        column.addWidget(name);
-        column.addWidget(memory);
-        column.addWidget(chart, 1);
-        column.addWidget(collect);
-
-        QHBoxLayout middle = new QHBoxLayout();
-        middle.setSpacing(20);
-        middle.addWidget(table, 1);
-        middle.addWidget(details);
-
-        QVBoxLayout content = new QVBoxLayout();
-        content.setContentsMargins(24, 18, 24, 14);
-        content.setSpacing(16);
-        content.addLayout(header);
-        content.addLayout(middle, 1);
-        content.addWidget(status);
-        return content;
+        QFrame side = named(new QFrame(), "side");
+        side.setFixedWidth(304);
+        QVBoxLayout column = new QVBoxLayout(side);
+        column.setContentsMargins(14, 22, 14, 14);
+        column.setSpacing(13);
+        column.addWidget(named(new QLabel("heapscope"), "wordmark"));
+        column.addWidget(search);
+        column.addWidget(processes, 1);
+        column.addWidget(status);
+        return side;
     }
 
-    private void selected() {
-        int row = table.currentRow();
+    private QVBoxLayout selectedProcess() {
+        QPushButton collect = new QPushButton("Run garbage collector");
+        collect.setFixedSize(204, 44);
+        collect.clicked.connect(() -> inBackground(monitor::collectGarbage));
+        QVBoxLayout titles = new QVBoxLayout();
+        titles.setSpacing(0);
+        titles.setAlignment(Qt.AlignmentFlag.AlignTop);
+        titles.addWidget(name);
+        titles.addWidget(details);
+        QHBoxLayout header = new QHBoxLayout();
+        header.addLayout(titles, 1);
+        header.addWidget(collect, 0, Qt.AlignmentFlag.AlignTop);
+
+        QVBoxLayout selected = new QVBoxLayout();
+        selected.setContentsMargins(32, 24, 32, 26);
+        selected.setSpacing(26);
+        selected.addLayout(header);
+        selected.addWidget(chart, 1);
+        selected.addWidget(map);
+        return selected;
+    }
+
+    private void selected(int row) {
         if (!showing && row >= 0) {
-            long pid = shown.rows().get(row).pid();
+            long pid = transition.snapshot().rows().get(row).pid();
             inBackground(() -> monitor.select(pid));
         }
     }
 
     /** Sampling the processes may be slow, so it never runs on the thread of Qt. */
     private void inBackground(Supplier<Snapshot> work) {
-        CompletableFuture.supplyAsync(work).thenAccept(snapshot -> onQtThread(() -> show(snapshot)));
+        CompletableFuture.supplyAsync(work).thenAccept(snapshot -> onQtThread(() -> {
+            show(transition.next(snapshot));
+            everyFrame.start(16);
+        }));
     }
 
     private void onQtThread(Runnable work) {
         QMetaObject.invokeMethod(this, work::run, Qt.ConnectionType.QueuedConnection);
     }
 
-    private void show(Snapshot snapshot) {
+    private void show(Transition next) {
         showing = true;
-        shown = snapshot;
-        table.setRowCount(snapshot.rows().size());
-        for (int row = 0; row < snapshot.rows().size(); row++) {
-            JavaProcess process = snapshot.rows().get(row);
-            cell(row, 0, Long.toString(process.pid()));
-            cell(row, 1, process.name());
-            cell(row, 2, Integer.toString(process.memoryMb()));
-            cell(row, 3, Double.toString(process.cpuPercent()));
-            cell(row, 4, Integer.toString(process.threads()));
-        }
-        table.selectRow(snapshot.selectedRow());
-        name.setText(snapshot.selected() == null ? "No process" : snapshot.selected().name());
-        memory.setText(snapshot.selected() == null ? "-" : snapshot.selected().memoryMb() + " MB");
+        transition = next;
+        Snapshot snapshot = next.snapshot();
+        processes.clear();
+        snapshot.rows().forEach(process -> processes.addItem(process.name()));
+        processes.setCurrentRow(snapshot.selectedRow());
         status.setText(snapshot.status());
-        chart.show(snapshot);
+        name.setText(snapshot.selected() == null ? "No process" : snapshot.selected().name());
+        details.setText(snapshot.selected() == null ? "" : snapshot.selected().details());
+        chart.show(next);
+        map.show(next);
         showing = false;
     }
 
-    private void cell(int row, int column, String text) {
-        QTableWidgetItem item = table.item(row, column);
-        if (item == null) {
-            item = new QTableWidgetItem();
-            item.setTextAlignment(column == 1 ? Qt.AlignmentFlag.AlignLeft : Qt.AlignmentFlag.AlignRight,
-                    Qt.AlignmentFlag.AlignVCenter);
-            table.setItem(row, column, item);
+    private void move() {
+        chart.update();
+        map.update();
+        if (!transition.running()) {
+            everyFrame.stop();
         }
-        item.setText(text);
     }
 
     private static <T extends QWidget> T named(T widget, String name) {
@@ -170,19 +159,18 @@ public final class QtMain extends QWidget {
 
     private static String stylesheet() {
         return """
-                QWidget { background: %1$s; color: %4$s; font-size: 13px; }
-                #strip { background: %6$s; }
-                #title { font-size: 26px; font-weight: bold; }
-                #name { font-size: 18px; font-weight: bold; }
-                #memory { font-size: 40px; font-weight: bold; color: %7$s; }
-                #status { color: %5$s; }
-                QLineEdit, QPushButton { background: %2$s; border: 1px solid %3$s; border-radius: 3px; padding: 6px; }
-                QLineEdit:focus, QPushButton:hover { border-color: %7$s; }
-                QTableWidget, QHeaderView::section { background: %2$s; border: 1px solid %3$s; }
-                QTableWidget::item { padding: 0 6px; }
-                QTableWidget::item:selected { background: %3$s; color: %4$s; }
-                """.formatted(Palette.css(Palette.GROUND), Palette.css(Palette.PANEL), Palette.css(Palette.HAIRLINE),
-                Palette.css(Palette.TEXT), Palette.css(Palette.TEXT_DIM), Palette.css(Palette.STRIP),
-                Palette.css(Palette.ACCENT));
+                QWidget { background: %1$s; color: %2$s; font-family: "Recursive Demo"; font-size: 14px; }
+                #side, #side QLabel, #side QListWidget { background: %3$s; }
+                #wordmark { font-family: "Recursive Demo Bold"; font-size: 20px; margin: -4px 0; padding-left: 14px; }
+                #name { font-family: "Recursive Demo Bold"; font-size: 28px; margin: -5px 0; }
+                #details { font-size: 13px; color: %4$s; }
+                #status { font-size: 12px; color: %4$s; padding-left: 14px; }
+                QListWidget { border: none; outline: none; }
+                QLineEdit { background: %5$s; border: 1px solid %5$s; border-radius: 10px; padding: 0 13px; min-height: 38px; }
+                QLineEdit:focus { border-color: %6$s; }
+                QPushButton { background: %6$s; color: %1$s; border-radius: 12px; font-family: "Recursive Demo Bold"; }
+                QPushButton:hover { background: %2$s; }
+                """.formatted(Palette.css(Palette.GROUND), Palette.css(Palette.TEXT), Palette.css(Palette.SIDE),
+                Palette.css(Palette.TEXT_DIM), Palette.css(Palette.PANEL), Palette.css(Palette.CREMA));
     }
 }

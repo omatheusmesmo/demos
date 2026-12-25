@@ -1,62 +1,110 @@
 .root {
     -color-bg-default: #1d1922;
-    -color-bg-subtle: #26212c;
+    -color-bg-subtle: #2a2431;
     -color-border-default: #463f52;
-    -color-border-muted: #463f52;
     -color-fg-default: #ece4f2;
     -color-fg-muted: #a79db4;
-    -color-accent-emphasis: #8fd6bd;
+    -color-accent-emphasis: #ecc58a;
+    -fx-font-family: "Recursive Demo";
+    -fx-font-size: 14;
 }
 
-.strip {
-    -fx-background-color: #ecc58a;
-    -fx-min-height: 6;
+.side {
+    -fx-background-color: #17131b;
+    -fx-padding: 22 14 14 14;
+    -fx-min-width: 304;
+    -fx-max-width: 304;
 }
 
-.content {
-    -fx-padding: 18 24 14 24;
+.selected-process {
+    -fx-padding: 24 32 26 32;
 }
 
-.title {
-    -fx-font-size: 26;
-    -fx-font-weight: bold;
+.wordmark {
+    -fx-font-family: "Recursive Demo Bold";
+    -fx-font-size: 20;
+    -fx-padding: 0 14 0 14;
 }
 
 .name {
-    -fx-font-size: 18;
-    -fx-font-weight: bold;
+    -fx-font-family: "Recursive Demo Bold";
+    -fx-font-size: 28;
 }
 
-.memory {
-    -fx-font-size: 40;
-    -fx-font-weight: bold;
-    -fx-text-fill: #8fd6bd;
-}
-
-.status {
+.dim {
     -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 13;
 }
 
-.table-view {
-    -color-cell-bg: #26212c;
-    -color-cell-bg-selected: #463f52;
-    -color-cell-bg-selected-focused: #463f52;
-    -fx-fixed-cell-size: 36;
+.side > .dim {
+    -fx-font-size: 12;
+    -fx-padding: 0 14 0 14;
 }
 
-.table-view .number {
+.text-field {
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-pref-height: 40;
+    -fx-padding: 0 14 0 14;
+    -fx-prompt-text-fill: -color-fg-muted;
+}
+
+.button {
+    -fx-background-color: #ecc58a;
+    -fx-background-radius: 12;
+    -fx-text-fill: #1d1922;
+    -fx-font-family: "Recursive Demo Bold";
+    -fx-pref-width: 204;
+    -fx-pref-height: 44;
+}
+
+.button:hover {
+    -fx-background-color: #ece4f2;
+}
+
+.list-view, .list-cell {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.list-view {
+    -fx-fixed-cell-size: 48;
+}
+
+.row {
+    -fx-background-radius: 10;
+    -fx-background-insets: 1 0 1 0;
+    -fx-padding: 0 14 0 14;
+    -fx-alignment: center-left;
+    -fx-spacing: 8;
+}
+
+.row .dim {
+    -fx-font-size: 11.5;
+}
+
+.row .memory {
+    -fx-font-family: "Recursive Demo Mono";
+    -fx-font-size: 13;
+    -fx-min-width: 30;
     -fx-alignment: center-right;
 }
 
-.chart {
-    -fx-padding: 12 0 12 0;
+.row .spark {
+    -fx-stroke: #a79db4;
+    -fx-stroke-width: 1.5;
 }
 
-.default-color0.chart-series-area-line {
-    -fx-stroke: #8fd6bd;
-    -fx-stroke-width: 2;
+.list-cell:selected .row {
+    -fx-background-color: #2a2431;
 }
 
-.default-color0.chart-series-area-fill {
-    -fx-fill: #8fd6bd2e;
+.list-cell:selected .title {
+    -fx-text-fill: #ecc58a;
+    -fx-font-family: "Recursive Demo Bold";
+}
+
+.list-cell:selected .spark {
+    -fx-stroke: #ecc58a;
 }

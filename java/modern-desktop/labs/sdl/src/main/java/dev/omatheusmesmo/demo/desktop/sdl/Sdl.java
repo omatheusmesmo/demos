@@ -44,6 +44,8 @@ final class Sdl {
     private static final MethodHandle RENDER_PRESENT = function("SDL_RenderPresent", JAVA_BOOLEAN, ADDRESS);
     private static final MethodHandle START_TEXT_INPUT = function("SDL_StartTextInput", JAVA_BOOLEAN, ADDRESS);
     private static final MethodHandle WAIT_EVENT = function("SDL_WaitEvent", JAVA_BOOLEAN, ADDRESS);
+    private static final MethodHandle WAIT_EVENT_TIMEOUT =
+            function("SDL_WaitEventTimeout", JAVA_BOOLEAN, ADDRESS, JAVA_INT);
     private static final MethodHandle PUSH_EVENT = function("SDL_PushEvent", JAVA_BOOLEAN, ADDRESS);
 
     private Sdl() {
@@ -87,6 +89,11 @@ final class Sdl {
 
     static void waitEvent(MemorySegment event) {
         check((boolean) call(WAIT_EVENT, event));
+    }
+
+    /** Returns false when nothing happened during these milliseconds. */
+    static boolean waitEvent(MemorySegment event, int milliseconds) {
+        return (boolean) call(WAIT_EVENT_TIMEOUT, event, milliseconds);
     }
 
     /** SDL allows this one from any thread, which makes it the way back to the thread of the window. */

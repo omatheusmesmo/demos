@@ -18,6 +18,7 @@
         <module>labs/javafx</module>
         <module>labs/javafx-quarkus</module>
         <module>labs/javafx-spring</module>
+        <module>shared/swt-view</module>
         <module>labs/swt</module>
         <module>labs/gtk</module>
         <module>labs/qt</module>
@@ -49,6 +50,11 @@
             <dependency>
                 <groupId>dev.omatheusmesmo.demo.desktop</groupId>
                 <artifactId>swing-view</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>dev.omatheusmesmo.demo.desktop</groupId>
+                <artifactId>swt-view</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

@@ -1,82 +1,109 @@
 package dev.omatheusmesmo.demo.desktop.sdl;
 
+import dev.omatheusmesmo.demo.desktop.Typeface;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 
-/** Rectangles, text and lines as triangles. The whole screen reaches the GPU in one call. */
+/** Boxes, text and lines as triangles. The whole screen reaches the GPU in one call. */
 final class Canvas {
 
     private static final int MAX_VERTICES = 60_000;
     private static final int FLOATS = 8;
+    private static final int[] TWO_TRIANGLES = {0, 1, 2, 0, 2, 3};
+    /** The middle of the disc with three pixels, which is always white. */
+    private static final double WHITE_X = Atlas.discX(3) + 1.5;
+    private static final double WHITE_Y = 1.5;
 
     private final MemorySegment renderer;
     private final MemorySegment texture;
     private final MemorySegment vertices = Arena.global().allocate(ValueLayout.JAVA_FLOAT, (long) MAX_VERTICES * FLOATS);
-    private final Font font = Font.load();
+    private final Atlas atlas = Atlas.load();
+    private double left;
+    private double top;
     private int count;
 
     Canvas(MemorySegment window) {
         renderer = Sdl.createRenderer(window);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment rgba = arena.allocate(font.pixels().length * 4L);
-            for (int i = 0; i < font.pixels().length; i++) {
-                rgba.set(ValueLayout.JAVA_INT, i * 4L, font.pixels()[i] << 24 | 0xffffff);
+            MemorySegment rgba = arena.allocate(atlas.pixels().length * 4L);
+            for (int i = 0; i < atlas.pixels().length; i++) {
+                rgba.set(ValueLayout.JAVA_INT, i * 4L, atlas.pixels()[i] << 24 | 0xffffff);
             }
-            texture = Sdl.createTexture(renderer, font.side(), rgba);
+            texture = Sdl.createTexture(renderer, atlas.side(), rgba);
         }
     }
 
-    void fill(float x, float y, float width, float height, int rgb) {
-        quad(new float[] {x, y, x + width, y, x + width, y + height, x, y + height}, rgb, 1, 1);
+    /** Everything drawn after this is measured from this corner. */
+    Canvas from(double x, double y) {
+        left = x;
+        top = y;
+        return this;
     }
 
-    void box(float x, float y, float width, float height, int border, int inside) {
-        fill(x, y, width, height, border);
-        fill(x + 1, y + 1, width - 2, height - 2, inside);
-    }
-
-    float text(String text, int size, float x, float y, int rgb) {
-        Font.Face face = font.faces().get(size);
+    void text(Typeface typeface, double size, int rgb, String text, double x, double baseline) {
+        Atlas.Face face = atlas.face(typeface, size);
+        double y = Math.round(baseline - face.ascent());
         for (char character : text.toCharArray()) {
-            Font.Letter letter = face.letter(character);
-            float left = Math.round(x);
-            float right = left + letter.width();
-            float bottom = y + face.height();
-            float u = letter.x();
-            float v = letter.y();
-            vertex(left, y, rgb, 1, u, v);
-            vertex(right, y, rgb, 1, u + letter.width(), v);
-            vertex(right, bottom, rgb, 1, u + letter.width(), v + face.height());
-            vertex(left, y, rgb, 1, u, v);
-            vertex(right, bottom, rgb, 1, u + letter.width(), v + face.height());
-            vertex(left, bottom, rgb, 1, u, v + face.height());
+            Atlas.Letter letter = face.letter(character);
+            picture(Math.round(x) - 1.0, y, letter.width(), face.height(), letter.x(), letter.y(), letter.width(), face.height(), rgb, 1);
             x += letter.advance();
         }
-        return x;
     }
 
-    void textRight(String text, int size, float right, float y, int rgb) {
-        text(text, size, right - font.faces().get(size).width(text), y, rgb);
+    void textRight(Typeface typeface, double size, int rgb, String text, double right, double baseline) {
+        text(typeface, size, rgb, text, right - width(typeface, size, text), baseline);
     }
 
-    void textCentered(String text, int size, float center, float y, int rgb) {
-        text(text, size, center - font.faces().get(size).width(text) / 2, y, rgb);
+    float width(Typeface typeface, double size, String text) {
+        return atlas.face(typeface, size).width(text);
     }
 
-    /** The area between a line and the bottom of a chart. */
-    void area(float x1, float y1, float x2, float y2, float bottom, int rgb, float alpha) {
-        quad(new float[] {x1, y1, x2, y2, x2, bottom, x1, bottom}, rgb, alpha, alpha);
+    /** Nine pieces: four quarters of a disc in the corners, and the middle of the disc stretched over the rest. */
+    void box(double x, double y, double width, double height, double radius, int rgb, double alpha) {
+        int diameter = (int) Math.round(radius * 2);
+        if (diameter < 2) {
+            quad(new double[] {x, y, x + width, y, x + width, y + height, x, y + height}, rgb, new double[] {alpha, alpha, alpha, alpha});
+            return;
+        }
+        double half = diameter / 2.0;
+        double[] across = {0, half, width - half, width};
+        double[] down = {0, half, height - half, height};
+        double[] inDisc = {0, half, half, diameter};
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                picture(x + across[column], y + down[row], across[column + 1] - across[column], down[row + 1] - down[row],
+                        Atlas.discX(diameter) + inDisc[column], inDisc[row], inDisc[column + 1] - inDisc[column],
+                        inDisc[row + 1] - inDisc[row], rgb, alpha);
+            }
+        }
     }
 
-    /** A line two pixels wide. Its edges fade out over one more pixel, which is all the smoothing it gets. */
-    void line(float x1, float y1, float x2, float y2, int rgb) {
-        float length = (float) Math.hypot(x2 - x1, y2 - y1);
-        float nx = -(y2 - y1) / length;
-        float ny = (x2 - x1) / length;
-        quad(new float[] {x1 - nx, y1 - ny, x2 - nx, y2 - ny, x2 + nx, y2 + ny, x1 + nx, y1 + ny}, rgb, 1, 1);
-        quad(new float[] {x1 - nx, y1 - ny, x2 - nx, y2 - ny, x2 - 2 * nx, y2 - 2 * ny, x1 - 2 * nx, y1 - 2 * ny}, rgb, 1, 0);
-        quad(new float[] {x1 + nx, y1 + ny, x2 + nx, y2 + ny, x2 + 2 * nx, y2 + 2 * ny, x1 + 2 * nx, y1 + 2 * ny}, rgb, 1, 0);
+    void dot(double x, double y, double radius, int rgb, double alpha) {
+        box(x - radius, y - radius, radius * 2, radius * 2, radius, rgb, alpha);
+    }
+
+    /** The edges of the line fade out over one more pixel, which is all the smoothing it gets. */
+    void line(double x1, double y1, double x2, double y2, double width, int rgb) {
+        double length = Math.hypot(x2 - x1, y2 - y1);
+        double nx = -(y2 - y1) / length;
+        double ny = (x2 - x1) / length;
+        double solid = (width - 1) / 2;
+        double faded = solid + 1;
+        quad(new double[] {x1 - nx * solid, y1 - ny * solid, x2 - nx * solid, y2 - ny * solid,
+                x2 + nx * solid, y2 + ny * solid, x1 + nx * solid, y1 + ny * solid}, rgb, new double[] {1, 1, 1, 1});
+        for (int side = -1; side <= 1; side += 2) {
+            quad(new double[] {x1 + nx * solid * side, y1 + ny * solid * side, x2 + nx * solid * side, y2 + ny * solid * side,
+                    x2 + nx * faded * side, y2 + ny * faded * side, x1 + nx * faded * side, y1 + ny * faded * side},
+                    rgb, new double[] {1, 1, 0, 0});
+        }
+    }
+
+    /** The area between two samples and the floor. The alpha of each corner depends on its height. */
+    void gradient(double x1, double y1, double x2, double y2, double ceiling, double floor, int rgb) {
+        double slope = 0.36 / (floor - ceiling);
+        quad(new double[] {x1, y1, x2, y2, x2, floor, x1, floor}, rgb,
+                new double[] {0.38 - slope * (y1 - ceiling), 0.38 - slope * (y2 - ceiling), 0.02, 0.02});
     }
 
     void present() {
@@ -85,25 +112,35 @@ final class Canvas {
         count = 0;
     }
 
-    private void quad(float[] corners, int rgb, float firstTwo, float lastTwo) {
-        for (int corner : new int[] {0, 1, 2, 0, 2, 3}) {
-            vertex(corners[corner * 2], corners[corner * 2 + 1], rgb, corner < 2 ? firstTwo : lastTwo, 2, 2);
+    private void picture(double x, double y, double width, double height, double u, double v, double uWidth, double vHeight,
+            int rgb, double alpha) {
+        double[] rights = {0, 1, 1, 0};
+        double[] downs = {0, 0, 1, 1};
+        for (int corner : TWO_TRIANGLES) {
+            vertex(x + width * rights[corner], y + height * downs[corner], rgb, alpha,
+                    u + uWidth * rights[corner], v + vHeight * downs[corner]);
         }
     }
 
-    private void vertex(float x, float y, int rgb, float alpha, float u, float v) {
-        long at = (long) count++ * FLOATS;
-        put(at, x);
-        put(at + 1, y);
-        put(at + 2, (rgb >> 16) / 255f);
-        put(at + 3, (rgb >> 8 & 0xff) / 255f);
-        put(at + 4, (rgb & 0xff) / 255f);
-        put(at + 5, alpha);
-        put(at + 6, u / font.side());
-        put(at + 7, v / font.side());
+    private void quad(double[] corners, int rgb, double[] alphas) {
+        for (int corner : TWO_TRIANGLES) {
+            vertex(corners[corner * 2], corners[corner * 2 + 1], rgb, alphas[corner], WHITE_X, WHITE_Y);
+        }
     }
 
-    private void put(long index, float value) {
-        vertices.setAtIndex(ValueLayout.JAVA_FLOAT, index, value);
+    private void vertex(double x, double y, int rgb, double alpha, double u, double v) {
+        long at = (long) count++ * FLOATS;
+        put(at, left + x);
+        put(at + 1, top + y);
+        put(at + 2, (rgb >> 16) / 255.0);
+        put(at + 3, (rgb >> 8 & 0xff) / 255.0);
+        put(at + 4, (rgb & 0xff) / 255.0);
+        put(at + 5, alpha);
+        put(at + 6, u / atlas.side());
+        put(at + 7, v / atlas.side());
+    }
+
+    private void put(long index, double value) {
+        vertices.setAtIndex(ValueLayout.JAVA_FLOAT, index, (float) value);
     }
 }

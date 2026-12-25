@@ -17,7 +17,7 @@ public final class JavaFxMain {
 
         @Override
         public void start(Stage stage) {
-            MonitorView.open(stage, Monitor.started());
+            MonitorView.open(stage, new Monitor());
         }
     }
 }

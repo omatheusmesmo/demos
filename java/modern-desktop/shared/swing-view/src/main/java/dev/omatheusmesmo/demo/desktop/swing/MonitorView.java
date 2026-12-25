@@ -5,18 +5,22 @@ import dev.omatheusmesmo.demo.desktop.JavaProcess;
 import dev.omatheusmesmo.demo.desktop.Monitor;
 import dev.omatheusmesmo.demo.desktop.Palette;
 import dev.omatheusmesmo.demo.desktop.Snapshot;
+import dev.omatheusmesmo.demo.desktop.Transition;
+import dev.omatheusmesmo.demo.desktop.Typeface;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.EventQueue;
-import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Insets;
+import java.util.Map;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
@@ -29,24 +33,26 @@ import javax.swing.event.DocumentListener;
 public final class MonitorView extends JPanel {
 
     private final transient Monitor monitor;
-    private final ProcessTable processes = new ProcessTable();
-    private final JTable table = new JTable(processes);
-    private final JTextField search = new JTextField(22);
-    private final JLabel name = label(18, Palette.TEXT);
-    private final JLabel memory = label(40, Palette.ACCENT);
-    private final JLabel status = label(13, Palette.TEXT_DIM);
-    private final MemoryChart chart = new MemoryChart();
+    private final JTextField search = new JTextField();
+    private final JList<JavaProcess> processes = new JList<>();
+    private final JLabel status = label(Typeface.REGULAR, 12, Palette.TEXT_DIM);
+    private final JLabel name = label(Typeface.BOLD, 28, Palette.TEXT);
+    private final JLabel details = label(Typeface.REGULAR, 13, Palette.TEXT_DIM);
+    private final HeapChart chart = new HeapChart();
+    private final HeapMap map = new HeapMap();
     private final Timer everySecond = new Timer(1000, tick -> refresh());
+    private final Timer everyFrame = new Timer(16, tick -> move());
+    private transient Transition transition;
     private boolean showing;
 
     public MonitorView(Monitor monitor) {
         super(new BorderLayout());
         this.monitor = monitor;
-        setPreferredSize(new Dimension(1080, 680));
-        add(strip(), BorderLayout.NORTH);
-        add(content(), BorderLayout.CENTER);
+        setPreferredSize(new Dimension(1160, 740));
+        add(side(), BorderLayout.WEST);
+        add(selectedProcess(), BorderLayout.CENTER);
         listen();
-        show(monitor.snapshot());
+        show(Transition.still(monitor.snapshot()));
     }
 
     @Override
@@ -58,6 +64,7 @@ public final class MonitorView extends JPanel {
     @Override
     public void removeNotify() {
         everySecond.stop();
+        everyFrame.stop();
         super.removeNotify();
     }
 
@@ -68,53 +75,60 @@ public final class MonitorView extends JPanel {
                 EventQueue.invokeLater(() -> SwingUtilities.getWindowAncestor(this).dispose())));
     }
 
-    private JPanel strip() {
-        JPanel strip = new JPanel();
-        strip.setBackground(Theme.color(Palette.STRIP));
-        strip.setPreferredSize(new Dimension(0, 6));
-        return strip;
+    private JPanel side() {
+        JLabel title = label(Typeface.BOLD, 20, Palette.TEXT);
+        title.setText("heapscope");
+        title.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 0));
+        search.setFont(Theme.font(Typeface.REGULAR, 14));
+        search.setPreferredSize(new Dimension(0, 40));
+        search.putClientProperty("JTextField.padding", new Insets(0, 12, 0, 12));
+        search.putClientProperty("JTextField.placeholderText", "Search by name or pid");
+        JPanel top = panel(new BorderLayout(0, 14), Palette.SIDE);
+        top.add(title, BorderLayout.NORTH);
+        top.add(search, BorderLayout.CENTER);
+
+        processes.setBackground(Theme.color(Palette.SIDE));
+        processes.setCellRenderer(new ProcessRow());
+        processes.setFixedCellHeight(ProcessRow.HEIGHT);
+        processes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        status.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 0));
+
+        JPanel side = panel(new BorderLayout(0, 12), Palette.SIDE);
+        side.setBorder(BorderFactory.createEmptyBorder(22, 14, 14, 14));
+        side.setPreferredSize(new Dimension(304, 0));
+        side.add(top, BorderLayout.NORTH);
+        side.add(new JScrollPane(processes), BorderLayout.CENTER);
+        side.add(status, BorderLayout.SOUTH);
+        return side;
     }
 
-    private JPanel content() {
-        JPanel header = new JPanel(new BorderLayout());
-        header.add(titled("Java processes"), BorderLayout.WEST);
-        header.add(search, BorderLayout.EAST);
-        search.putClientProperty("JTextField.placeholderText", "Search by name or PID");
-
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getTableHeader().setReorderingAllowed(false);
-        table.getColumnModel().getColumn(1).setPreferredWidth(190);
-
-        JPanel content = new JPanel(new BorderLayout(20, 16));
-        content.setBorder(BorderFactory.createEmptyBorder(18, 24, 14, 24));
-        content.add(header, BorderLayout.NORTH);
-        content.add(new JScrollPane(table), BorderLayout.CENTER);
-        content.add(details(), BorderLayout.EAST);
-        content.add(status, BorderLayout.SOUTH);
-        return content;
-    }
-
-    private JPanel details() {
-        JPanel numbers = new JPanel(new BorderLayout());
-        numbers.add(name, BorderLayout.NORTH);
-        numbers.add(memory, BorderLayout.CENTER);
-
+    private JPanel selectedProcess() {
         JButton collect = new JButton("Run garbage collector");
+        collect.setFont(Theme.font(Typeface.BOLD, 14));
+        collect.setPreferredSize(new Dimension(204, 44));
+        collect.putClientProperty("FlatLaf.style", Map.of("background", Theme.color(Palette.CREMA),
+                "foreground", Theme.color(Palette.GROUND), "borderWidth", 0, "focusWidth", 0, "arc", 24));
         collect.addActionListener(click -> inBackground(monitor::collectGarbage));
 
-        JPanel details = new JPanel(new BorderLayout(0, 18));
-        details.setPreferredSize(new Dimension(360, 0));
-        details.add(numbers, BorderLayout.NORTH);
-        details.add(chart, BorderLayout.CENTER);
-        details.add(collect, BorderLayout.SOUTH);
-        return details;
+        JPanel titles = panel(new BorderLayout(), Palette.GROUND);
+        titles.add(name, BorderLayout.NORTH);
+        titles.add(details, BorderLayout.SOUTH);
+        JPanel header = panel(new BorderLayout(), Palette.GROUND);
+        header.add(titles, BorderLayout.WEST);
+        header.add(collect, BorderLayout.EAST);
+
+        JPanel selected = panel(new BorderLayout(0, 26), Palette.GROUND);
+        selected.setBorder(BorderFactory.createEmptyBorder(24, 32, 26, 32));
+        selected.add(header, BorderLayout.NORTH);
+        selected.add(chart, BorderLayout.CENTER);
+        selected.add(map, BorderLayout.SOUTH);
+        return selected;
     }
 
     private void listen() {
-        table.getSelectionModel().addListSelectionListener(selection -> {
-            int row = table.getSelectedRow();
-            if (!showing && !selection.getValueIsAdjusting() && row >= 0) {
-                JavaProcess process = processes.at(row);
+        processes.addListSelectionListener(selection -> {
+            JavaProcess process = processes.getSelectedValue();
+            if (!showing && !selection.getValueIsAdjusting() && process != null) {
                 inBackground(() -> monitor.select(process.pid()));
             }
         });
@@ -155,35 +169,43 @@ public final class MonitorView extends JPanel {
 
             @Override
             protected void done() {
-                show(resultNow());
+                show(transition.next(resultNow()));
+                everyFrame.start();
             }
         }.execute();
     }
 
-    private void show(Snapshot snapshot) {
+    private void show(Transition next) {
         showing = true;
-        processes.show(snapshot.rows());
-        if (snapshot.selected() == null) {
-            table.clearSelection();
-        } else {
-            table.setRowSelectionInterval(snapshot.selectedRow(), snapshot.selectedRow());
-        }
-        name.setText(snapshot.selected() == null ? "No process" : snapshot.selected().name());
-        memory.setText(snapshot.selected() == null ? "-" : snapshot.selected().memoryMb() + " MB");
-        chart.show(snapshot);
+        transition = next;
+        Snapshot snapshot = next.snapshot();
+        processes.setListData(snapshot.rows().toArray(JavaProcess[]::new));
+        processes.setSelectedIndex(snapshot.selectedRow());
         status.setText(snapshot.status());
+        name.setText(snapshot.selected() == null ? "No process" : snapshot.selected().name());
+        details.setText(snapshot.selected() == null ? " " : snapshot.selected().details());
+        chart.show(next);
+        map.show(next);
         showing = false;
     }
 
-    private static JLabel titled(String text) {
-        JLabel title = label(26, Palette.TEXT);
-        title.setText(text);
-        return title;
+    private void move() {
+        chart.repaint();
+        map.repaint();
+        if (!transition.running()) {
+            everyFrame.stop();
+        }
     }
 
-    private static JLabel label(int size, int rgb) {
+    private static JPanel panel(BorderLayout layout, int rgb) {
+        JPanel panel = new JPanel(layout);
+        panel.setBackground(Theme.color(rgb));
+        return panel;
+    }
+
+    private static JLabel label(Typeface typeface, int size, int rgb) {
         JLabel label = new JLabel();
-        label.setFont(label.getFont().deriveFont(size > 13 ? Font.BOLD : Font.PLAIN, size));
+        label.setFont(Theme.font(typeface, size));
         label.setForeground(Theme.color(rgb));
         return label;
     }

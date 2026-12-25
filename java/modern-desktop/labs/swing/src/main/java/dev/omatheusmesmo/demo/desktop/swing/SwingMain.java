@@ -11,10 +11,10 @@ public final class SwingMain {
     }
 
     public static void main(String[] args) {
-        Monitor monitor = Monitor.started();
+        Monitor monitor = new Monitor();
         EventQueue.invokeLater(() -> {
             Theme.install();
-            JFrame window = new JFrame("Java processes");
+            JFrame window = new JFrame("heapscope");
             window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             window.add(new MonitorView(monitor));
             window.pack();

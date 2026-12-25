@@ -9,6 +9,6 @@ class MonitorProducer {
     @Produces
     @Singleton
     Monitor monitor() {
-        return Monitor.started();
+        return new Monitor();
     }
 }

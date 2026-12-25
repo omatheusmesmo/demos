@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
-STRIP = (0xEC, 0xC5, 0x8A)
+CREMA = (0xEC, 0xC5, 0x8A)
 
 
 class Stage:
@@ -38,8 +38,8 @@ class Stage:
     def picture(self, file):
         subprocess.run(["grim", "-o", "HEADLESS-1", file], env=self.env, check=True)
 
-    def strip_is_visible(self):
-        """Looks at one column of the screen, which crosses the window from top to bottom."""
-        shot = subprocess.run(["grim", "-g", "640,0 1x800", "-t", "ppm", "-"], env=self.env, check=True, capture_output=True)
+    def button_is_visible(self):
+        """Looks at one column of the screen, which crosses the main button near its left end."""
+        shot = subprocess.run(["grim", "-g", "1000,0 1x800", "-t", "ppm", "-"], env=self.env, check=True, capture_output=True)
         pixels = shot.stdout[-800 * 3:]
-        return any(all(abs(pixels[i + c] - STRIP[c]) < 12 for c in range(3)) for i in range(0, len(pixels), 3))
+        return any(all(abs(pixels[i + c] - CREMA[c]) < 12 for c in range(3)) for i in range(0, len(pixels), 3))

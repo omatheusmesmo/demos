@@ -19,12 +19,7 @@
     <dependencies>
         <dependency>
             <groupId>dev.omatheusmesmo.demo.desktop</groupId>
-            <artifactId>monitor</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.eclipse.platform</groupId>
-            <artifactId>org.eclipse.swt</artifactId>
-            <version>3.136.0</version>
+            <artifactId>swt-view</artifactId>
         </dependency>
     </dependencies>
 

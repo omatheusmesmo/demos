@@ -20,14 +20,14 @@ public class SwingSpringMain {
 
     @Bean
     Monitor monitor() {
-        return Monitor.started();
+        return new Monitor();
     }
 
     @Bean
     ApplicationRunner window(Monitor monitor) {
         return args -> EventQueue.invokeLater(() -> {
             Theme.install();
-            JFrame window = new JFrame("Java processes");
+            JFrame window = new JFrame("heapscope");
             window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             window.add(new MonitorView(monitor));
             window.pack();

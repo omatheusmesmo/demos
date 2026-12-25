@@ -17,7 +17,7 @@ public class MainWindow extends JFrame {
 
     void open(@Observes DesktopStartupEvent event) {
         Theme.install();
-        setTitle("Java processes");
+        setTitle("heapscope");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         add(new MonitorView(monitor));
         pack();

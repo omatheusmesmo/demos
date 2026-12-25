@@ -5,23 +5,14 @@ import dev.omatheusmesmo.demo.desktop.JavaProcess;
 import dev.omatheusmesmo.demo.desktop.Monitor;
 import dev.omatheusmesmo.demo.desktop.Palette;
 import dev.omatheusmesmo.demo.desktop.Snapshot;
-import imgui.ImFont;
+import dev.omatheusmesmo.demo.desktop.Transition;
+import dev.omatheusmesmo.demo.desktop.Typeface;
 import imgui.ImGui;
-import imgui.ImVec4;
 import imgui.app.Application;
 import imgui.app.Backend;
 import imgui.app.Configuration;
-import imgui.extension.implot.ImPlot;
-import imgui.extension.implot.ImPlotSpec;
-import imgui.extension.implot.flag.ImPlotAxisFlags;
-import imgui.extension.implot.flag.ImPlotCol;
-import imgui.extension.implot.flag.ImPlotFlags;
 import imgui.flag.ImGuiCol;
-import imgui.flag.ImGuiCond;
-import imgui.flag.ImGuiSelectableFlags;
 import imgui.flag.ImGuiStyleVar;
-import imgui.flag.ImGuiTableColumnFlags;
-import imgui.flag.ImGuiTableFlags;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImString;
 import java.util.concurrent.CompletableFuture;
@@ -30,16 +21,17 @@ import org.lwjgl.glfw.GLFW;
 
 public final class ImGuiMain extends Application {
 
-    private static final String FONT = System.getenv().getOrDefault("DEMO_FONT", "/usr/share/fonts/liberation/LiberationSans-");
-    private static final int WINDOW = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings;
+    private static final int WINDOW = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove
+            | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBackground;
+    private static final int SIDE_WIDTH = 304;
+    private static final int ROW_WIDTH = SIDE_WIDTH - 28;
+    private static final int ROW_HEIGHT = 48;
+    private static final int CHART_WIDTH = 60;
+    private static final int CHART_HEIGHT = 20;
 
-    private final Monitor monitor = Monitor.started();
+    private final Monitor monitor = new Monitor();
     private final ImString search = new ImString(64);
-    private volatile Snapshot shown = monitor.snapshot();
-    private ImPlotSpec line;
-    private ImPlotSpec area;
-    private ImFont regular;
-    private ImFont bold;
+    private volatile Transition transition = Transition.still(monitor.snapshot());
     private long refreshedAt = System.nanoTime();
     private int frames;
 
@@ -49,108 +41,115 @@ public final class ImGuiMain extends Application {
 
     @Override
     protected void configure(Configuration config) {
-        config.setTitle("Java processes");
-        config.setWidth(1080);
-        config.setHeight(680);
+        config.setTitle("heapscope");
+        config.setWidth(1160);
+        config.setHeight(740);
         config.setBackend(Backend.GLFW);
     }
 
     @Override
     protected void initImGui(Configuration config) {
         super.initImGui(config);
-        ImPlot.createContext();
         ImGui.getIO().setIniFilename(null);
-        regular = ImGui.getIO().getFonts().addFontFromFileTTF(FONT + "Regular.ttf", 15);
-        bold = ImGui.getIO().getFonts().addFontFromFileTTF(FONT + "Bold.ttf", 26);
-        colors();
-        ImVec4 accent = ImGui.colorConvertU32ToFloat4(abgr(Palette.ACCENT, 255));
-        line = new ImPlotSpec();
-        line.setLineColor(accent);
-        line.setLineWeight(2);
-        area = new ImPlotSpec();
-        area.setFillColor(accent);
-        area.setFillAlpha(0.18f);
+        Pen.loadFonts();
+        ImGui.getStyle().setFrameRounding(10);
+        ImGui.getStyle().setWindowBorderSize(0);
+        int[][] colors = {
+                {ImGuiCol.Text, Palette.TEXT}, {ImGuiCol.TextDisabled, Palette.TEXT_DIM}, {ImGuiCol.FrameBg, Palette.PANEL},
+                {ImGuiCol.Button, Palette.CREMA}, {ImGuiCol.ButtonHovered, Palette.TEXT}, {ImGuiCol.ButtonActive, Palette.CREMA}
+        };
+        for (int[] color : colors) {
+            ImGui.getStyle().setColor(color[0], Pen.color(color[1], 1));
+        }
     }
 
     /** Dear ImGui keeps no widgets: this method describes the whole screen again for every frame. */
     @Override
     public void process() {
         refreshEverySecond();
-        Snapshot snapshot = shown;
         float width = ImGui.getIO().getDisplaySizeX();
         float height = ImGui.getIO().getDisplaySizeY();
-        ImGui.getBackgroundDrawList().addRectFilled(0, 0, width, 6, abgr(Palette.STRIP, 255));
-        ImGui.setNextWindowPos(0, 6);
-        ImGui.setNextWindowSize(width, height - 6);
-        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 24, 18);
-        ImGui.begin("monitor", WINDOW);
-        ImGui.popStyleVar();
-
-        text(bold, 26, Palette.TEXT, "Java processes");
-        ImGui.sameLine(width - 24 - 256);
-        ImGui.setNextItemWidth(256);
-        if (ImGui.inputTextWithHint("##search", "Search by name or PID", search)) {
-            String text = search.get();
-            inBackground(() -> monitor.search(text));
+        ImGui.setNextWindowPos(0, 0);
+        ImGui.setNextWindowSize(width, height);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0, 0);
+        ImGui.pushFont(Pen.font(Typeface.REGULAR, 14), Math.round(Pen.lineHeight(14)));
+        ImGui.begin("heapscope", WINDOW);
+        Pen pen = Pen.here();
+        pen.box(0, 0, width, height, 0, Palette.GROUND, 1);
+        pen.box(0, 0, SIDE_WIDTH, height, 0, Palette.SIDE, 1);
+        side(pen, height);
+        if (transition.snapshot().selected() != null) {
+            selectedProcess(pen, transition.snapshot().selected(), width, height);
         }
-        ImGui.dummy(0, 8);
-
-        float middle = ImGui.getContentRegionAvailY() - 34;
-        table(snapshot, width - 48 - 380, middle);
-        ImGui.sameLine(0, 20);
-        ImGui.beginChild("details", 360, middle);
-        details(snapshot);
-        ImGui.endChild();
-        text(regular, 14, Palette.TEXT_DIM, snapshot.status());
         ImGui.end();
-
+        ImGui.popFont();
+        ImGui.popStyleVar();
         if (++frames == 2) {
             long window = GLFW.glfwGetCurrentContext();
             FirstFrame.shown(() -> GLFW.glfwSetWindowShouldClose(window, true));
         }
     }
 
-    private void table(Snapshot snapshot, float width, float height) {
-        int flags = ImGuiTableFlags.BordersOuter | ImGuiTableFlags.ScrollY;
-        if (!ImGui.beginTable("processes", 5, flags, width, height)) {
-            return;
+    private void side(Pen pen, float height) {
+        pen.text(Typeface.BOLD, 20, Palette.TEXT, "heapscope", 28, 41);
+        ImGui.setCursorPos(14, 60);
+        ImGui.setNextItemWidth(ROW_WIDTH);
+        ImGui.pushStyleVar(ImGuiStyleVar.FramePadding, 14, 11);
+        if (ImGui.inputTextWithHint("##search", "Search by name or pid", search)) {
+            String text = search.get();
+            inBackground(() -> monitor.search(text));
         }
-        ImGui.tableSetupColumn("PID", ImGuiTableColumnFlags.WidthFixed, 80);
-        ImGui.tableSetupColumn("Application", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.tableSetupColumn("Memory (MB)", ImGuiTableColumnFlags.WidthFixed, 110);
-        ImGui.tableSetupColumn("CPU %", ImGuiTableColumnFlags.WidthFixed, 90);
-        ImGui.tableSetupColumn("Threads", ImGuiTableColumnFlags.WidthFixed, 90);
-        ImGui.tableHeadersRow();
-        for (JavaProcess process : snapshot.rows()) {
-            ImGui.tableNextRow(0, 36);
-            ImGui.tableNextColumn();
-            if (ImGui.selectable(Long.toString(process.pid()), process.equals(snapshot.selected()),
-                    ImGuiSelectableFlags.SpanAllColumns, 0, 30)) {
+        ImGui.popStyleVar();
+        int top = 112;
+        for (JavaProcess process : transition.snapshot().rows()) {
+            ImGui.setCursorPos(14, top);
+            row(Pen.here(), process, process.equals(transition.snapshot().selected()));
+            if (ImGui.invisibleButton(process.name(), ROW_WIDTH, ROW_HEIGHT)) {
                 inBackground(() -> monitor.select(process.pid()));
             }
-            ImGui.tableNextColumn();
-            ImGui.text(process.name());
-            number(Integer.toString(process.memoryMb()));
-            number(Double.toString(process.cpuPercent()));
-            number(Integer.toString(process.threads()));
+            top += ROW_HEIGHT;
         }
-        ImGui.endTable();
+        pen.text(Typeface.REGULAR, 12, Palette.TEXT_DIM, transition.snapshot().status(), 28, height - 18);
     }
 
-    private void details(Snapshot snapshot) {
-        text(bold, 18, Palette.TEXT, snapshot.selected() == null ? "No process" : snapshot.selected().name());
-        text(bold, 40, Palette.ACCENT, snapshot.selected() == null ? "-" : snapshot.selected().memoryMb() + " MB");
-        if (ImPlot.beginPlot("##memory", 360, ImGui.getContentRegionAvailY() - 40, ImPlotFlags.CanvasOnly)) {
-            ImPlot.setupAxes("", "", ImPlotAxisFlags.NoTickLabels | ImPlotAxisFlags.NoGridLines, ImPlotAxisFlags.None);
-            ImPlot.setupAxesLimits(0, Monitor.HISTORY - 1.0, 0, snapshot.historyCeiling(), ImGuiCond.Always);
-            int[] history = snapshot.history().stream().mapToInt(Integer::intValue).toArray();
-            ImPlot.plotShaded("memory", history, 0, 1, 0, area);
-            ImPlot.plotLine("memory", history, 1, 0, line);
-            ImPlot.endPlot();
+    private static void row(Pen pen, JavaProcess process, boolean selected) {
+        if (selected) {
+            pen.box(0, 1, ROW_WIDTH, ROW_HEIGHT - 2, 10, Palette.PANEL, 1);
         }
-        if (ImGui.button("Run garbage collector", 360, 30)) {
+        pen.text(selected ? Typeface.BOLD : Typeface.REGULAR, 14, selected ? Palette.CREMA : Palette.TEXT, process.name(), 14, 21);
+        pen.text(Typeface.REGULAR, 11.5, Palette.TEXT_DIM, process.pid() + ", " + process.threads() + " threads", 14, 37);
+        pen.textRight(Typeface.MONO, 13, Palette.TEXT, Integer.toString(process.memoryMb()), ROW_WIDTH - 14, 29);
+        double step = CHART_WIDTH / (Monitor.HISTORY - 1.0);
+        for (int i = 1; i < process.history().size(); i++) {
+            double x = ROW_WIDTH - 56 - CHART_WIDTH + i * step;
+            pen.line(x - step, chartY(process, i - 1), x, chartY(process, i), 1.5, selected ? Palette.CREMA : Palette.TEXT_DIM);
+        }
+    }
+
+    private static double chartY(JavaProcess process, int sample) {
+        return (ROW_HEIGHT - CHART_HEIGHT) / 2.0
+                + CHART_HEIGHT * (1 - process.history().get(sample) / (double) process.ceilingMb());
+    }
+
+    private void selectedProcess(Pen pen, JavaProcess process, float width, float height) {
+        int left = SIDE_WIDTH + 32;
+        pen.text(Typeface.BOLD, 28, Palette.TEXT, process.name(), left, 51);
+        pen.text(Typeface.REGULAR, 13, Palette.TEXT_DIM, process.details(), left, 71);
+        ImGui.setCursorPos(width - 32 - 204, 24);
+        ImGui.pushFont(Pen.font(Typeface.BOLD, 14), Math.round(Pen.lineHeight(14)));
+        ImGui.pushStyleColor(ImGuiCol.Text, Pen.color(Palette.GROUND, 1));
+        ImGui.pushStyleVar(ImGuiStyleVar.FrameRounding, 12);
+        if (ImGui.button("Run garbage collector", 204, 44)) {
             inBackground(monitor::collectGarbage);
         }
+        ImGui.popStyleVar();
+        ImGui.popStyleColor();
+        ImGui.popFont();
+
+        ImGui.setCursorPos(left, 100);
+        new HeapChart(transition, width - left - 32, height - 26 - HeapMap.HEIGHT - 26 - 100).draw(Pen.here(), process);
+        ImGui.setCursorPos(left, height - 26 - HeapMap.HEIGHT);
+        HeapMap.draw(Pen.here(), transition, process);
     }
 
     private void refreshEverySecond() {
@@ -162,41 +161,6 @@ public final class ImGuiMain extends Application {
 
     /** Sampling the processes may be slow, so it never runs between two frames. */
     private void inBackground(Supplier<Snapshot> work) {
-        CompletableFuture.supplyAsync(work).thenAccept(snapshot -> shown = snapshot);
-    }
-
-    private static void number(String text) {
-        ImGui.tableNextColumn();
-        ImGui.setCursorPosX(ImGui.getCursorPosX() + ImGui.getContentRegionAvailX() - ImGui.calcTextSizeX(text) - 6);
-        ImGui.text(text);
-    }
-
-    private static void text(ImFont font, float size, int rgb, String text) {
-        ImGui.pushFont(font, size);
-        ImGui.pushStyleColor(ImGuiCol.Text, abgr(rgb, 255));
-        ImGui.text(text);
-        ImGui.popStyleColor();
-        ImGui.popFont();
-    }
-
-    private static void colors() {
-        int[][] colors = {
-                {ImGuiCol.WindowBg, Palette.GROUND}, {ImGuiCol.ChildBg, Palette.GROUND}, {ImGuiCol.Text, Palette.TEXT},
-                {ImGuiCol.TextDisabled, Palette.TEXT_DIM}, {ImGuiCol.FrameBg, Palette.PANEL}, {ImGuiCol.Button, Palette.PANEL},
-                {ImGuiCol.ButtonHovered, Palette.HAIRLINE}, {ImGuiCol.Header, Palette.HAIRLINE},
-                {ImGuiCol.HeaderHovered, Palette.HAIRLINE}, {ImGuiCol.TableHeaderBg, Palette.PANEL},
-                {ImGuiCol.TableRowBg, Palette.PANEL}, {ImGuiCol.TableBorderStrong, Palette.HAIRLINE},
-                {ImGuiCol.TableBorderLight, Palette.HAIRLINE}
-        };
-        for (int[] color : colors) {
-            ImGui.getStyle().setColor(color[0], abgr(color[1], 255));
-        }
-        ImPlot.pushStyleColor(ImPlotCol.FrameBg, abgr(Palette.GROUND, 255));
-        ImPlot.pushStyleColor(ImPlotCol.PlotBg, abgr(Palette.GROUND, 255));
-        ImPlot.pushStyleColor(ImPlotCol.PlotBorder, abgr(Palette.HAIRLINE, 255));
-    }
-
-    private static int abgr(int rgb, int alpha) {
-        return alpha << 24 | (rgb & 0xff) << 16 | rgb & 0xff00 | rgb >> 16;
+        CompletableFuture.supplyAsync(work).thenAccept(snapshot -> transition = transition.next(snapshot));
     }
 }

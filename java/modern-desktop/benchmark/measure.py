@@ -19,7 +19,7 @@ from stage import Stage
 DEMO = Path(__file__).resolve().parent.parent
 HEAP = "-Xmx256m"
 SETTLE_SECONDS = 3
-LIMIT_SECONDS = 15
+LIMIT_SECONDS = 30
 
 
 def jar(lab):
@@ -66,7 +66,7 @@ def run(stage, lab, mode, picture=None):
         app = subprocess.Popen(command(lab, mode), env=stage.env, cwd=DEMO / "labs" / lab, stdout=output, stderr=output,
                                start_new_session=True)
         try:
-            while not stage.strip_is_visible():
+            while not stage.button_is_visible():
                 if app.poll() is not None or time.time() - start > LIMIT_SECONDS:
                     output.seek(0)
                     stage.picture(Path(tempfile.gettempdir()) / f"no-window-{lab}.png")
@@ -82,7 +82,7 @@ def run(stage, lab, mode, picture=None):
             if app.poll() is None:
                 os.killpg(app.pid, signal.SIGTERM)
                 app.wait(20)
-        while stage.strip_is_visible():
+        while stage.button_is_visible():
             time.sleep(0.05)
     return {"visible_ms": (visible - start) * 1000, "painted_ms": int(told[1]) - start * 1000 if told else None,
             "rss_mb": rss, "pss_mb": pss}

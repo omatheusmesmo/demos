@@ -5,8 +5,8 @@ import dev.omatheusmesmo.demo.desktop.FirstFrame;
 import dev.omatheusmesmo.demo.desktop.JavaProcess;
 import dev.omatheusmesmo.demo.desktop.Monitor;
 import dev.omatheusmesmo.demo.desktop.Snapshot;
+import dev.omatheusmesmo.demo.desktop.Transition;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
@@ -14,15 +14,10 @@ import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Scene;
-import javafx.scene.chart.AreaChart;
-import javafx.scene.chart.NumberAxis;
-import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -33,34 +28,43 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 /** The whole screen. Whoever starts JavaFX decides where the monitor comes from: main, CDI or Spring. */
-public final class MonitorView extends BorderPane {
+public final class MonitorView extends HBox {
 
     private final Monitor monitor;
-    private final TableView<JavaProcess> table = new TableView<>();
     private final TextField search = new TextField();
+    private final ListView<JavaProcess> processes = new ListView<>();
+    private final Label status = styled(new Label(), "dim");
     private final Label name = styled(new Label(), "name");
-    private final Label memory = styled(new Label(), "memory");
-    private final Label status = styled(new Label(), "status");
-    private final XYChart.Series<Number, Number> samples = new XYChart.Series<>();
-    private final NumberAxis megabytes = new NumberAxis(0, 100, 25);
+    private final Label details = styled(new Label(), "dim");
+    private final HeapChart chart = new HeapChart();
+    private final HeapMap map = new HeapMap();
+    private final AnimationTimer everyFrame = new AnimationTimer() {
+        @Override
+        public void handle(long now) {
+            move();
+        }
+    };
+    private Transition transition;
     private boolean showing;
 
     public MonitorView(Monitor monitor) {
         this.monitor = monitor;
-        getStyleClass().add("monitor");
-        setTop(styled(new Region(), "strip"));
-        setCenter(content());
+        VBox selected = selectedProcess();
+        HBox.setHgrow(selected, Priority.ALWAYS);
+        getChildren().addAll(side(), selected);
         listen();
-        show(monitor.snapshot());
+        show(Transition.still(monitor.snapshot()));
+        move();
     }
 
     /** Puts the screen on the stage, with the theme, and refreshes it every second. */
     public static void open(Stage stage, Monitor monitor) {
         Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
+        Fonts.load();
         MonitorView view = new MonitorView(monitor);
-        Scene scene = new Scene(view, 1080, 680);
+        Scene scene = new Scene(view, 1160, 740);
         scene.getStylesheets().add(MonitorView.class.getResource("monitor.css").toExternalForm());
-        stage.setTitle("Java processes");
+        stage.setTitle("heapscope");
         stage.setScene(scene);
         tellTheFirstFrame(stage);
         stage.show();
@@ -70,48 +74,26 @@ public final class MonitorView extends BorderPane {
         everySecond.play();
     }
 
-    private VBox content() {
-        Label title = styled(new Label("Java processes"), "title");
-        search.setPromptText("Search by name or PID");
-        search.setPrefWidth(256);
-        HBox header = new HBox(title, spacer(), search);
-
-        table.getColumns().add(column("PID", 80, JavaProcess::pid));
-        table.getColumns().add(column("Application", 190, JavaProcess::name));
-        table.getColumns().add(column("Memory (MB)", 130, JavaProcess::memoryMb));
-        table.getColumns().add(column("CPU %", 100, JavaProcess::cpuPercent));
-        table.getColumns().add(column("Threads", 100, JavaProcess::threads));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        HBox.setHgrow(table, Priority.ALWAYS);
-
-        HBox middle = new HBox(20, table, details());
-        VBox.setVgrow(middle, Priority.ALWAYS);
-        return styled(new VBox(16, header, middle, status), "content");
+    private VBox side() {
+        search.setPromptText("Search by name or pid");
+        processes.setCellFactory(list -> new ProcessCell());
+        VBox.setVgrow(processes, Priority.ALWAYS);
+        return styled(new VBox(13, styled(new Label("heapscope"), "wordmark"), search, processes, status), "side");
     }
 
-    private VBox details() {
-        NumberAxis seconds = new NumberAxis(0, Monitor.HISTORY - 1.0, 10);
-        seconds.setTickLabelsVisible(false);
-        AreaChart<Number, Number> chart = new AreaChart<>(seconds, megabytes);
-        chart.setAnimated(false);
-        chart.setCreateSymbols(false);
-        chart.setLegendVisible(false);
-        chart.getData().add(samples);
-        VBox.setVgrow(chart, Priority.ALWAYS);
-
+    private VBox selectedProcess() {
         Button collect = new Button("Run garbage collector");
-        collect.setMaxWidth(Double.MAX_VALUE);
         collect.setOnAction(click -> inBackground(monitor::collectGarbage));
-
-        VBox details = new VBox(name, memory, chart, collect);
-        details.setMinWidth(360);
-        details.setMaxWidth(360);
-        return details;
+        BorderPane header = new BorderPane();
+        header.setLeft(new VBox(name, details));
+        header.setRight(collect);
+        VBox.setVgrow(chart, Priority.ALWAYS);
+        return styled(new VBox(26, header, chart, map), "selected-process");
     }
 
     private void listen() {
         search.textProperty().addListener((field, before, text) -> inBackground(() -> monitor.search(text)));
-        table.getSelectionModel().selectedItemProperty().addListener((model, before, process) -> {
+        processes.getSelectionModel().selectedItemProperty().addListener((model, before, process) -> {
             if (!showing && process != null) {
                 inBackground(() -> monitor.select(process.pid()));
             }
@@ -120,23 +102,30 @@ public final class MonitorView extends BorderPane {
 
     /** Sampling the processes may be slow, so it never runs on the JavaFX thread. */
     private void inBackground(Supplier<Snapshot> work) {
-        CompletableFuture.supplyAsync(work).thenAcceptAsync(this::show, Platform::runLater);
+        CompletableFuture.supplyAsync(work).thenAcceptAsync(snapshot -> {
+            show(transition.next(snapshot));
+            everyFrame.start();
+        }, Platform::runLater);
     }
 
-    private void show(Snapshot snapshot) {
+    private void show(Transition next) {
         showing = true;
-        table.getItems().setAll(snapshot.rows());
-        table.getSelectionModel().select(snapshot.selectedRow());
-        name.setText(snapshot.selected() == null ? "No process" : snapshot.selected().name());
-        memory.setText(snapshot.selected() == null ? "-" : snapshot.selected().memoryMb() + " MB");
-        megabytes.setUpperBound(snapshot.historyCeiling());
-        megabytes.setTickUnit(snapshot.historyCeiling() / 4.0);
-        samples.getData().clear();
-        for (int i = 0; i < snapshot.history().size(); i++) {
-            samples.getData().add(new XYChart.Data<>(i, snapshot.history().get(i)));
-        }
+        transition = next;
+        Snapshot snapshot = next.snapshot();
+        processes.getItems().setAll(snapshot.rows());
+        processes.getSelectionModel().select(snapshot.selectedRow());
         status.setText(snapshot.status());
+        name.setText(snapshot.selected() == null ? "No process" : snapshot.selected().name());
+        details.setText(snapshot.selected() == null ? "" : snapshot.selected().details());
         showing = false;
+    }
+
+    private void move() {
+        chart.draw(transition);
+        map.draw(transition);
+        if (!transition.running()) {
+            everyFrame.stop();
+        }
     }
 
     /** The second pulse only comes after the first one was painted. */
@@ -154,23 +143,7 @@ public final class MonitorView extends BorderPane {
         }.start();
     }
 
-    private static <T> TableColumn<JavaProcess, T> column(String title, double width, Function<JavaProcess, T> value) {
-        TableColumn<JavaProcess, T> column = new TableColumn<>(title);
-        column.setPrefWidth(width);
-        column.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(value.apply(row.getValue())));
-        if (!title.equals("Application")) {
-            column.getStyleClass().add("number");
-        }
-        return column;
-    }
-
-    private static Region spacer() {
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        return spacer;
-    }
-
-    private static <T extends Region> T styled(T region, String styleClass) {
+    static <T extends Region> T styled(T region, String styleClass) {
         region.getStyleClass().add(styleClass);
         return region;
     }

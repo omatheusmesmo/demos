@@ -18,7 +18,7 @@ public class JavaFxSpringMain {
 
     @Bean
     Monitor monitor() {
-        return Monitor.started();
+        return new Monitor();
     }
 
     /** JavaFX creates the application, so Spring starts inside it: in {@code init}, before the window. */

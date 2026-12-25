@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.demo.desktop;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,24 +9,24 @@ import org.junit.jupiter.api.Test;
 
 class MonitorTest {
 
-    private final Monitor monitor = Monitor.started();
+    private final Monitor monitor = new Monitor();
 
     @Test
     void everyRunShowsTheSameNumbers() {
-        assertEquals(monitor.snapshot(), Monitor.started().snapshot());
+        assertEquals(monitor.snapshot(), new Monitor().snapshot());
     }
 
     @Test
     void theFirstSnapshotHasAFullChart() {
-        assertEquals(Monitor.HISTORY, monitor.snapshot().history().size());
+        assertEquals(Monitor.HISTORY, monitor.snapshot().selected().history().size());
         assertEquals(12, monitor.snapshot().rows().size());
     }
 
     @Test
     void theHistoryKeepsOnlyTheLastSamples() {
         Snapshot next = monitor.refresh();
-        assertEquals(Monitor.HISTORY, next.history().size());
-        assertEquals(next.selected().memoryMb(), next.history().getLast());
+        assertEquals(Monitor.HISTORY, next.selected().history().size());
+        assertEquals(monitor.snapshot().selected().history().get(1), monitor.refresh().selected().history().getFirst());
     }
 
     @Test
@@ -48,33 +49,51 @@ class MonitorTest {
     void aSearchWithoutResultsShowsNothing() {
         Snapshot empty = monitor.search("cobol");
         assertNull(empty.selected());
-        assertTrue(empty.history().isEmpty());
         assertEquals(-1, empty.selectedRow());
         assertEquals("0 processes, 0 MB in use", empty.status());
     }
 
     @Test
-    void garbageCollectionReducesTheMemoryOfTheSelectedProcess() {
-        Snapshot before = highestPoint();
-        assertTrue(monitor.collectGarbage().selected().memoryMb() < before.selected().memoryMb());
+    void garbageCollectionEmptiesTheYoungRegionsOfTheSelectedProcess() {
+        JavaProcess before = monitor.snapshot().selected();
+        JavaProcess after = monitor.collectGarbage().selected();
+        assertEquals(0, after.count(Region.SURVIVOR));
+        assertTrue(after.count(Region.OLD) < before.count(Region.OLD));
+        assertTrue(after.memoryMb() < before.memoryMb());
+        assertEquals(before.memoryMb() - after.memoryMb(), after.freedMb(Monitor.HISTORY - 1));
+    }
+
+    @Test
+    void theHeapNeverUsesMoreThanItsRegions() {
+        for (int second = 0; second < 600; second++) {
+            for (JavaProcess process : monitor.refresh().rows()) {
+                assertEquals(Monitor.REGIONS, process.regions().size());
+                assertTrue(process.memoryMb() > 0 && process.memoryMb() <= process.heapMb(), process.name());
+            }
+        }
     }
 
     @Test
     void theChartHasRoomAboveTheHighestSample() {
-        Snapshot snapshot = monitor.snapshot();
-        assertTrue(snapshot.history().stream().allMatch(sample -> sample < snapshot.historyCeiling()));
+        for (JavaProcess process : monitor.snapshot().rows()) {
+            assertTrue(process.history().stream().allMatch(sample -> sample < process.ceilingMb()));
+        }
     }
 
-    private Snapshot highestPoint() {
-        Snapshot now = monitor.refresh();
-        Snapshot next = monitor.refresh();
-        while (next.selected().memoryMb() > now.selected().memoryMb()) {
-            now = next;
-            next = monitor.refresh();
-        }
-        do {
-            now = monitor.refresh();
-        } while (now.selected().memoryMb() < next.selected().memoryMb() + 100);
-        return now;
+    @Test
+    void aStillTransitionDoesNotMoveAndANewSampleSlidesTheChart() {
+        Transition still = Transition.still(monitor.snapshot());
+        assertEquals(0, still.samplesToSlide());
+        assertFalse(still.running());
+        Transition moving = still.next(monitor.refresh());
+        assertTrue(moving.running());
+        assertTrue(moving.samplesToSlide() > 0);
+    }
+
+    @Test
+    void mixingColoursReachesBothEnds() {
+        assertEquals(Palette.MINT, Palette.mix(Palette.MINT, Palette.SKY, 0));
+        assertEquals(Palette.SKY, Palette.mix(Palette.MINT, Palette.SKY, 1));
+        assertEquals(0x808080, Palette.mix(0x000000, 0xffffff, 0.5));
     }
 }
