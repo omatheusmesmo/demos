@@ -1,0 +1,13 @@
+--- a/labs/access/src/test/java/dev/omatheusmesmo/demo/mutation/OrderResourceTest.java
++++ b/labs/access/src/test/java/dev/omatheusmesmo/demo/mutation/OrderResourceTest.java
+@@ -20,4 +20,10 @@
+     void blankItemIsRejected() {
+         given().body(" ").post("/orders").then().statusCode(400);
+     }
++
++    @Test
++    @TestSecurity(user = "bia", roles = "user")
++    void otherRolesDoNotSeeTheOrders() {
++        given().get("/orders").then().statusCode(403);
++    }
+ }

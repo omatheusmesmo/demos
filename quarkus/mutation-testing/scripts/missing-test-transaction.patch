@@ -1,0 +1,21 @@
+--- a/labs/transaction/src/test/java/dev/omatheusmesmo/demo/mutation/TransferServiceTest.java
++++ b/labs/transaction/src/test/java/dev/omatheusmesmo/demo/mutation/TransferServiceTest.java
+@@ -1,6 +1,7 @@
+ package dev.omatheusmesmo.demo.mutation;
+
+ import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
+
+ import jakarta.inject.Inject;
+
+@@ -30,4 +31,10 @@
+         assertEquals(70, accounts.balance("ana"));
+         assertEquals(30, accounts.balance("bia"));
+     }
++
++    @Test
++    void nothingMovesWhenTheTargetDoesNotExist() {
++        assertThrows(IllegalArgumentException.class, () -> service.transfer("ana", "nobody", 30));
++        assertEquals(100, accounts.balance("ana"));
++    }
+ }
