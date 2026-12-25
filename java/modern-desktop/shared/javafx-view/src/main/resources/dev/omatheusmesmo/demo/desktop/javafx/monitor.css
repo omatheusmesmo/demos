@@ -1,0 +1,62 @@
+.root {
+    -color-bg-default: #1d1922;
+    -color-bg-subtle: #26212c;
+    -color-border-default: #463f52;
+    -color-border-muted: #463f52;
+    -color-fg-default: #ece4f2;
+    -color-fg-muted: #a79db4;
+    -color-accent-emphasis: #8fd6bd;
+}
+
+.strip {
+    -fx-background-color: #ecc58a;
+    -fx-min-height: 6;
+}
+
+.content {
+    -fx-padding: 18 24 14 24;
+}
+
+.title {
+    -fx-font-size: 26;
+    -fx-font-weight: bold;
+}
+
+.name {
+    -fx-font-size: 18;
+    -fx-font-weight: bold;
+}
+
+.memory {
+    -fx-font-size: 40;
+    -fx-font-weight: bold;
+    -fx-text-fill: #8fd6bd;
+}
+
+.status {
+    -fx-text-fill: -color-fg-muted;
+}
+
+.table-view {
+    -color-cell-bg: #26212c;
+    -color-cell-bg-selected: #463f52;
+    -color-cell-bg-selected-focused: #463f52;
+    -fx-fixed-cell-size: 36;
+}
+
+.table-view .number {
+    -fx-alignment: center-right;
+}
+
+.chart {
+    -fx-padding: 12 0 12 0;
+}
+
+.default-color0.chart-series-area-line {
+    -fx-stroke: #8fd6bd;
+    -fx-stroke-width: 2;
+}
+
+.default-color0.chart-series-area-fill {
+    -fx-fill: #8fd6bd2e;
+}
