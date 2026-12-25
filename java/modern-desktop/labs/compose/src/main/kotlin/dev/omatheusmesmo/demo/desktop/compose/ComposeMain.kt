@@ -50,6 +50,7 @@ import dev.omatheusmesmo.demo.desktop.Palette
 import dev.omatheusmesmo.demo.desktop.Snapshot
 import dev.omatheusmesmo.demo.desktop.Transition
 import dev.omatheusmesmo.demo.desktop.Typeface
+import java.awt.EventQueue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,7 +63,7 @@ fun main() {
             Screen(monitor)
             LaunchedEffect(Unit) {
                 repeat(2) { withFrameNanos { } }
-                FirstFrame.shown { window.dispose() }
+                FirstFrame.shown { EventQueue.invokeLater(::exitApplication) }
             }
         }
     }
