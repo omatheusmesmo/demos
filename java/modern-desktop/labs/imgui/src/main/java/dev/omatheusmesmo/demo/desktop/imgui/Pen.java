@@ -5,6 +5,10 @@ import imgui.ImDrawList;
 import imgui.ImFont;
 import imgui.ImGui;
 import imgui.ImVec2;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -22,12 +26,22 @@ record Pen(ImDrawList list, float left, float top) {
         return new Pen(ImGui.getWindowDrawList(), ImGui.getCursorScreenPosX(), ImGui.getCursorScreenPosY());
     }
 
-    /** Every size is drawn from the font file on its own, because a scaled letter is a blurred letter. */
+    /**
+     * Every size is drawn from the font file on its own, because a scaled letter is a blurred letter. Dear ImGui frees
+     * the font when the window closes, which crashes when the bytes belong to Java, so it reads a file of its own.
+     */
     static void loadFonts() {
         SIZES.forEach((typeface, sizes) -> {
-            for (double size : sizes) {
-                FONTS.put(typeface + " " + size,
-                        ImGui.getIO().getFonts().addFontFromMemoryTTF(typeface.bytes(), Math.round(lineHeight(size))));
+            try {
+                Path file = Files.createTempFile("heapscope", ".ttf");
+                Files.write(file, typeface.bytes());
+                for (double size : sizes) {
+                    FONTS.put(typeface + " " + size, ImGui.getIO().getFonts()
+                            .addFontFromFileTTF(file.toString(), Math.round(lineHeight(size))));
+                }
+                Files.delete(file);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
             }
         });
     }
