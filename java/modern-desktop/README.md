@@ -78,6 +78,31 @@ Quarkus 4 does not build with Oracle GraalVM 25.0.5 or older
 
 Run it on a quiet machine, and do not compare the numbers with the ones of another machine.
 
+### Results
+
+Median of 10 runs on 2026-12-25, on a Ryzen 5 5600GT with Linux and Temurin 25.0.5. Start up in milliseconds, memory
+on the JVM in megabytes. The native executables use 110 MB of RSS (`swing-quarkus`) and 81 MB (`swt-quarkus`).
+
+| Lab | JVM | AOT cache | Native | RSS | PSS |
+|---|---|---|---|---|---|
+| `sdl` | 355 | 276 |  | 206 | 156 |
+| `swing` | 467 | 274 |  | 141 | 126 |
+| `swt` | 547 | 450 |  | 141 | 110 |
+| `browser` | 645 | 517 |  | 974 | 450 |
+| `swing-quarkus` | 660 | 428 | 73 | 166 | 153 |
+| `imgui` | 668 | 492 |  | 241 | 181 |
+| `swt-quarkus` | 894 | 603 | 256 | 159 | 127 |
+| `qt` | 1091 | 679 |  | 280 | 249 |
+| `javafx` | 1159 | 659 |  | 321 | 262 |
+| `swing-spring` | 1169 | 582 |  | 176 | 161 |
+| `javafx-quarkus` | 1189 | 925 |  | 326 | 265 |
+| `compose` | 1271 | 451 |  | 290 | 235 |
+| `gtk` | 1641 | 789 |  | 351 | 308 |
+| `javafx-spring` | 1719 | 917 |  | 368 | 309 |
+
+In a few runs the window of a Swing lab never reached the hidden desktop. `measure.py` repeats those runs and tells how
+many there were in `lost_windows`.
+
 ## Fonts
 
 [Recursive](https://www.recursive.design), by Arrow Type, under the SIL Open Font License
