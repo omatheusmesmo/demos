@@ -60,10 +60,11 @@ make pictures                   # a screenshot of each lab in docs/
 It needs Linux with [sway](https://swaywm.org) and [grim](https://gitlab.freedesktop.org/emersion/grim). The windows open on a desktop without a monitor, so
 they never show up on yours.
 
-`MODE=native` measures `swing-quarkus` and `swt-quarkus`, after building them with GraalVM Community 25:
+`MODE=native` measures `swing-quarkus`, `swt-quarkus` and `sdl`, after building them with GraalVM Community 25:
 
 ```shell
 ./mvnw package -Dquarkus.native.enabled=true -pl labs/swt-quarkus,labs/swing-quarkus -am
+./mvnw package -Pnative -pl labs/sdl -am
 ```
 
 Quarkus 4 does not build with Oracle GraalVM 25.0.5 or older
@@ -80,25 +81,26 @@ Run it on a quiet machine, and do not compare the numbers with the ones of anoth
 
 ### Results
 
-Median of 10 runs on 2026-12-25, on a Ryzen 5 5600GT with Linux and Temurin 25.0.5. Start up in milliseconds, memory
-on the JVM in megabytes. The native executables use 110 MB of RSS (`swing-quarkus`) and 81 MB (`swt-quarkus`).
+Median of two or three rounds of 10 runs, on 2026-12-25 and 2026-12-26, on a Ryzen 5 5600GT with Linux and Temurin
+25.0.5, rounded to the nearest ten. Start up in milliseconds, memory in megabytes. One look at the screen takes 16 ms,
+so a difference of 20 or 30 ms is a tie.
 
-| Lab | JVM | AOT cache | Native | RSS | PSS |
-|---|---|---|---|---|---|
-| `sdl` | 355 | 276 |  | 206 | 156 |
-| `swing` | 467 | 274 |  | 141 | 126 |
-| `swt` | 547 | 450 |  | 141 | 110 |
-| `browser` | 645 | 517 |  | 974 | 450 |
-| `swing-quarkus` | 660 | 428 | 73 | 166 | 153 |
-| `imgui` | 668 | 492 |  | 241 | 181 |
-| `swt-quarkus` | 894 | 603 | 256 | 159 | 127 |
-| `qt` | 1091 | 679 |  | 280 | 249 |
-| `javafx` | 1159 | 659 |  | 321 | 262 |
-| `swing-spring` | 1169 | 582 |  | 176 | 161 |
-| `javafx-quarkus` | 1189 | 925 |  | 326 | 265 |
-| `compose` | 1271 | 451 |  | 290 | 235 |
-| `gtk` | 1641 | 789 |  | 351 | 308 |
-| `javafx-spring` | 1719 | 917 |  | 368 | 309 |
+| Lab | JVM | AOT cache | Native | RSS on the JVM | PSS on the JVM | RSS native |
+|---|---|---|---|---|---|---|
+| `sdl` | 340 | 280 | 120 | 210 | 150 | 140 |
+| `swing` | 470 | 270 |  | 140 | 130 |  |
+| `swt` | 530 | 440 |  | 140 | 110 |  |
+| `browser` | 650 | 520 |  | 980 | 450 |  |
+| `imgui` | 660 | 500 |  | 240 | 180 |  |
+| `swing-quarkus` | 660 | 430 | 80 | 170 | 150 | 110 |
+| `swt-quarkus` | 720 | 600 | 260 | 160 | 130 | 80 |
+| `qt` | 920 | 670 |  | 280 | 250 |  |
+| `javafx` | 1010 | 660 |  | 320 | 260 |  |
+| `swing-spring` | 1160 | 580 |  | 180 | 160 |  |
+| `javafx-quarkus` | 1190 | 920 |  | 320 | 260 |  |
+| `compose` | 1210 | 440 |  | 290 | 230 |  |
+| `gtk` | 1580 | 750 |  | 350 | 310 |  |
+| `javafx-spring` | 1700 | 920 |  | 370 | 310 |  |
 
 In a few runs the window of a Swing lab never reached the hidden desktop. `measure.py` repeats those runs and tells how
 many there were in `lost_windows`.
