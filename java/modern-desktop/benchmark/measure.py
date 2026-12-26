@@ -71,8 +71,16 @@ class Copy:
 
 
 def tree(pid):
-    children = Path(f"/proc/{pid}/task/{pid}/children")
-    return [pid] + [p for child in children.read_text().split() for p in tree(int(child))] if children.exists() else []
+    """Linux lists the children of a process by the thread that started them, and in a JVM that is rarely the main one."""
+    processes = [pid]
+    for thread in Path(f"/proc/{pid}/task").glob("*/children"):
+        try:
+            children = thread.read_text().split()
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        for child in children:
+            processes += tree(int(child))
+    return processes
 
 
 def memory_mb(pid):
