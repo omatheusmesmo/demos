@@ -23,7 +23,8 @@ from stage import Stage
 DEMO = Path(__file__).resolve().parent.parent
 HEAP = "-Xmx256m"
 SETTLE_SECONDS = 3
-LIMIT_SECONDS = 30
+LIMIT_SECONDS = 15
+LOST_WINDOWS = 5
 
 
 def packaged(lab):
@@ -32,6 +33,10 @@ def packaged(lab):
     target = DEMO / "labs" / lab / "target"
     names = ["quarkus-app"] if (target / "quarkus-app").exists() else ["app.jar", "lib"]
     return [target / name for name in names if (target / name).exists()] + [*target.glob("*-runner"), *target.glob("*.so")]
+
+
+class NoWindow(Exception):
+    pass
 
 
 class Copy:
@@ -104,7 +109,7 @@ def run(stage, copy, mode, picture=None):
                 if app.poll() is not None or time.time() - start > LIMIT_SECONDS:
                     output.seek(0)
                     stage.picture(Path(tempfile.gettempdir()) / f"no-window-{lab}.png")
-                    raise RuntimeError(f"{lab} ({mode}) showed no window:\n{output.read()[-3000:]}")
+                    raise NoWindow(f"{lab} ({mode}) showed no window:\n{output.read()[-3000:]}")
             visible = time.time()
             time.sleep(SETTLE_SECONDS)
             rss, pss = memory_mb(app.pid)
@@ -115,15 +120,33 @@ def run(stage, copy, mode, picture=None):
         finally:
             if app.poll() is None:
                 os.killpg(app.pid, signal.SIGTERM)
-                app.wait(20)
+                try:
+                    app.wait(10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(app.pid, signal.SIGKILL)
+                    app.wait()
         while stage.button_is_visible():
             time.sleep(0.05)
     return {"visible_ms": (visible - start) * 1000, "painted_ms": int(told[1]) - start * 1000 if told else None,
             "rss_mb": rss, "pss_mb": pss}
 
 
-def summary(samples):
-    result = {}
+def repeat(stage, copy, mode, runs):
+    """Sometimes the hidden desktop never receives the window of an X11 application. That run says nothing about the
+    toolkit, so it is done again, and the result tells how many there were."""
+    samples, lost = [], 0
+    while len(samples) < runs:
+        try:
+            samples.append(run(stage, copy, mode))
+        except NoWindow:
+            lost += 1
+            if lost > LOST_WINDOWS:
+                raise
+    return samples, lost
+
+
+def summary(samples, lost):
+    result = {"lost_windows": lost}
     for name in samples[0]:
         values = [sample[name] for sample in samples if sample[name] is not None]
         if values:
@@ -152,8 +175,8 @@ def main():
                 for mode in args.mode.split(","):
                     if mode == "aot":
                         copy.train(stage)
-                    run(stage, copy, mode)
-                    result = summary([run(stage, copy, mode) for _ in range(args.runs)])
+                    repeat(stage, copy, mode, 1)
+                    result = summary(*repeat(stage, copy, mode, args.runs))
                     results.setdefault(lab, {})[mode] = result
                     print(lab, mode, json.dumps(result), flush=True)
     if args.out:
