@@ -132,8 +132,8 @@ def run(stage, copy, mode, picture=None):
 
 
 def repeat(stage, copy, mode, runs):
-    """Sometimes the hidden desktop never receives the window of an X11 application. That run says nothing about the
-    toolkit, so it is done again, and the result tells how many there were."""
+    """Sometimes the hidden desktop never receives the window of an X11 application. The cause is not known.
+    That run has no time to report, so it is done again, and the result tells how many there were."""
     samples, lost = [], 0
     while len(samples) < runs:
         try:
