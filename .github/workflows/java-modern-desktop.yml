@@ -1,0 +1,46 @@
+name: java/modern-desktop
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - java/modern-desktop/**
+      - .github/workflows/_quarkus-maven.yml
+      - .github/workflows/java-modern-desktop.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - java/modern-desktop/**
+      - .github/workflows/_quarkus-maven.yml
+      - .github/workflows/java-modern-desktop.yml
+  workflow_dispatch:
+
+jobs:
+  verify:
+    uses: ./.github/workflows/_quarkus-maven.yml
+    with:
+      working-directory: java/modern-desktop
+      modules: >-
+        [
+          "labs/swing", "labs/swing-quarkus", "labs/swing-spring",
+          "labs/javafx", "labs/javafx-quarkus", "labs/javafx-spring",
+          "labs/swt", "labs/swt-quarkus", "labs/gtk",
+          "labs/qt", "labs/imgui", "labs/sdl",
+          "labs/browser"
+        ]
+
+  compose:
+    name: labs/compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Assemble
+        working-directory: java/modern-desktop/labs/compose
+        run: ./gradlew assemble

@@ -1,0 +1,19 @@
+{
+  "resources": [
+    {"glob": "dev/omatheusmesmo/demo/desktop/sdl/atlas.gz"}
+  ],
+  "foreign": {
+    "downcalls": [
+      {"returnType": "void", "parameterTypes": []},
+      {"returnType": "jboolean", "parameterTypes": ["jint"]},
+      {"returnType": "void*", "parameterTypes": []},
+      {"returnType": "void*", "parameterTypes": ["void*", "jint", "jint", "jlong"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "void*"]},
+      {"returnType": "void*", "parameterTypes": ["void*", "jint", "jint", "jint", "jint"]},
+      {"returnType": "jboolean", "parameterTypes": ["void*", "void*", "void*", "jint"]},
+      {"returnType": "jboolean", "parameterTypes": ["void*", "void*", "void*", "jint", "void*", "jint"]},
+      {"returnType": "jboolean", "parameterTypes": ["void*"]},
+      {"returnType": "jboolean", "parameterTypes": ["void*", "jint"]}
+    ]
+  }
+}
