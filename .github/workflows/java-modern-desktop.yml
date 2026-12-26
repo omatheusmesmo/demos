@@ -20,7 +20,14 @@ jobs:
     uses: ./.github/workflows/_quarkus-maven.yml
     with:
       working-directory: java/modern-desktop
-      modules: '["."]'
+      modules: >-
+        [
+          "labs/swing", "labs/swing-quarkus", "labs/swing-spring",
+          "labs/javafx", "labs/javafx-quarkus", "labs/javafx-spring",
+          "labs/swt", "labs/swt-quarkus", "labs/gtk",
+          "labs/qt", "labs/imgui", "labs/sdl",
+          "labs/browser"
+        ]
 
   compose:
     name: labs/compose
