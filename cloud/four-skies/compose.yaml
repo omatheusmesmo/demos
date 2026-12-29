@@ -1,0 +1,19 @@
+# The four emulators, each on its default port. Signature checks are on where the emulator has them.
+# Keep the versions equal to the ones in the Floci* classes of the tests.
+services:
+  floci-aws:
+    image: floci/floci:2.7.0
+    ports: ["127.0.0.1:4566:4566"]
+    environment:
+      FLOCI_AUTH_VALIDATE_SIGNATURES: "true"
+  floci-azure:
+    image: floci/floci-az:0.20.0
+    ports: ["127.0.0.1:4577:4577"]
+    environment:
+      FLOCI_AZ_PARITY: strict
+  floci-gcp:
+    image: floci/floci-gcp:0.16.0
+    ports: ["127.0.0.1:4588:4588"]
+  floci-oci:
+    image: floci/floci-oci:0.9.1
+    ports: ["127.0.0.1:4599:4599"]
