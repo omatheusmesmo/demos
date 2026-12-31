@@ -1,0 +1,24 @@
+name: cloud/rainy-day
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - cloud/rainy-day/**
+      - tooling/**
+      - .github/workflows/_quarkus-maven.yml
+      - .github/workflows/cloud-rainy-day.yml
+  pull_request:
+    paths:
+      - cloud/rainy-day/**
+      - tooling/**
+      - .github/workflows/_quarkus-maven.yml
+      - .github/workflows/cloud-rainy-day.yml
+  workflow_dispatch:
+
+jobs:
+  verify:
+    uses: ./.github/workflows/_quarkus-maven.yml
+    with:
+      working-directory: cloud/rainy-day
+      modules: '["."]'
