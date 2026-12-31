@@ -18,6 +18,7 @@ on your machine.
 | Cloud | [`cloud/floci-aws`](cloud/floci-aws) (submodule) | Local AWS for Quarkus through Floci and Dev Services | |
 | Cloud | [`cloud/floci-oci`](cloud/floci-oci) | Oracle Cloud on localhost: an expense receipts pipeline on OCI PostgreSQL, Vault, pre-authenticated uploads, Queue with a dead-letter queue and KMS envelope encryption, all on floci-oci, provisioned by Terraform/OpenTofu | Oracle Cloud on localhost with floci-oci |
 | Cloud | [`cloud/four-skies`](cloud/four-skies) | Hexagonal architecture on AWS, Azure, Google Cloud and Oracle Cloud at once: one domain in plain Java, one contract for storage and one for queues that every adapter runs, and the gaps it finds in the four Floci emulators | |
+| Cloud | [`cloud/rainy-day`](cloud/rainy-day) | The days when the cloud fails, rehearsed on a laptop: repeated SQS deliveries, sales lost in DynamoDB, an expired Kinesis iterator and the errors that retries hide, with AWS FIS experiments on Floci | |
 | Java | [`java/javaee-legacy-modernization`](java/javaee-legacy-modernization) | A Java EE 8 application on Java 8 and a roadmap of checked cards that migrates it to Java 25 and Jakarta EE 11 on Open Liberty, for a live IBM Bob demo | |
 | Java | [`java/modern-desktop`](java/modern-desktop) | The same desktop application in Swing, JavaFX, SWT, GTK 4, Qt, Compose, Dear ImGui, SDL3 and an embedded browser, some also with Quarkus and Spring Boot, with a benchmark of start up, memory and lines of code | |
 
